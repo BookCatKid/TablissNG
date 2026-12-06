@@ -1,0 +1,130 @@
+import { MINUTES } from "../../../utils";
+import { getExpiry, parseScoreboard, readCache } from "./api";
+import fixture from "./scoreboard.fixture.json";
+
+describe("nba/api parseScoreboard", () => {
+  const games = parseScoreboard(fixture);
+  const byId = (id: string) => games.find((game) => game.id === id)!;
+
+  it("keeps every event in order", () => {
+    expect(games.map((game) => game.id)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+    ]);
+  });
+
+  it("maps a finished game", () => {
+    expect(byId("6")).toEqual({
+      id: "6",
+      startTime: "2026-12-06T00:00Z",
+      phase: "final",
+      period: 4,
+      clock: "0.0",
+      detail: "Final",
+      home: {
+        abbreviation: "BOS",
+        score: 117,
+        logo: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+      },
+      away: {
+        abbreviation: "DET",
+        score: 103,
+        logo: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png",
+      },
+    });
+  });
+
+  it("maps ESPN states to phases", () => {
+    expect(games.map((game) => game.phase)).toEqual([
+      "scheduled",
+      "live",
+      "halftime",
+      "endOfPeriod",
+      "live",
+      "final",
+      "other",
+    ]);
+  });
+
+  it("keeps ESPN's text for unfinished post-game states", () => {
+    expect(byId("7").detail).toBe("Postponed");
+  });
+
+  it("skips an event without both a home and an away team", () => {
+    const competition = fixture.events[0].competitions[0];
+    const broken = {
+      events: [
+        {
+          id: "x",
+          date: "2026-12-06T00:00Z",
+          competitions: [
+            {
+              status: competition.status,
+              competitors: [competition.competitors[0]],
+            },
+          ],
+        },
+      ],
+    };
+    expect(parseScoreboard(broken)).toEqual([]);
+  });
+
+  it("uses an empty logo when ESPN omits it", () => {
+    const event = structuredClone(fixture.events[5]);
+    delete (event.competitions[0].competitors[0].team as { logo?: string })
+      .logo;
+    expect(parseScoreboard({ events: [event] })[0].home.logo).toBe("");
+  });
+
+  it("throws when the response has no events array", () => {
+    expect(() => parseScoreboard({})).toThrow();
+    expect(() => parseScoreboard(null)).toThrow();
+  });
+});
+
+describe("nba/api readCache", () => {
+  it("accepts a current cache", () => {
+    const cache = { version: 2, timestamp: 1, games: [] };
+    expect(readCache(cache)).toEqual(cache);
+  });
+
+  it("ignores the pre-2025 cache shape", () => {
+    expect(
+      readCache({
+        timestamp: 1,
+        games: [{ gameId: "1", hTeam: { triCode: "BOS" } }],
+      }),
+    ).toBeUndefined();
+  });
+
+  it("ignores undefined", () => {
+    expect(readCache(undefined)).toBeUndefined();
+  });
+});
+
+describe("nba/api getExpiry", () => {
+  it("fetches immediately with no cache and no failure", () => {
+    expect(getExpiry(undefined, null)).toBe(0);
+  });
+
+  it("refreshes a minute after the last fetch", () => {
+    expect(getExpiry({ version: 2, timestamp: 1000, games: [] }, null)).toBe(
+      1000 + MINUTES,
+    );
+  });
+
+  it("retries a minute after a failure, even with no cache", () => {
+    expect(getExpiry(undefined, 5000)).toBe(5000 + MINUTES);
+  });
+
+  it("uses whichever happened last", () => {
+    expect(getExpiry({ version: 2, timestamp: 1000, games: [] }, 5000)).toBe(
+      5000 + MINUTES,
+    );
+  });
+});

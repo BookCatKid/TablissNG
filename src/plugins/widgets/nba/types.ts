@@ -5,31 +5,38 @@ export type Data = {
   displayLogo: boolean;
 };
 
-type Team = {
-  triCode: string;
-  fullName: string;
-  logo: string;
-  score: number;
-};
+export type GamePhase =
+  "scheduled" | "live" | "halftime" | "endOfPeriod" | "final" | "other";
 
-type GamePeriod = {
-  current: number;
-  isEndOfPeriod: boolean;
-  isHalftime: boolean;
-  maxRegular: number;
+export type Team = {
+  abbreviation: string;
+  score: number;
+  logo: string;
 };
 
 export type Game = {
-  gameId: string;
+  id: string;
+  /** ISO 8601 UTC start time, e.g. "2026-12-07T00:30Z". */
+  startTime: string;
+  phase: GamePhase;
+  /** 0 before tip-off; 1-4 are quarters, 5 is OT, 6 is 2OT, and so on. */
+  period: number;
+  /** Game clock as shown by the source, e.g. "4:12". */
   clock: string;
-  hTeam: Team;
-  vTeam: Team;
-  isGameActivated: boolean;
-  startTimeUTC: string;
-  period: GamePeriod;
+  /** The source's own short status text; shown only for phase "other". */
+  detail: string;
+  home: Team;
+  away: Team;
 };
 
-export type Cache = { games: Game[]; timestamp: number };
+export const CACHE_VERSION = 2;
+
+export type Cache = {
+  version: typeof CACHE_VERSION;
+  timestamp: number;
+  games: Game[];
+};
+
 export type Props = API<Data, Cache>;
 
 export const defaultData: Data = {
