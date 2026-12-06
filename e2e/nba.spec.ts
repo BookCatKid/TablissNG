@@ -71,6 +71,24 @@ test.describe("NBA Scores widget", () => {
     await expect(page.locator(".nba-container")).toHaveText("No games today");
   });
 
+  test("does not claim there are no games when a refresh fails", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let failing = false;
+    await page.route(SCOREBOARD_API, (route) =>
+      failing ? fulfillError(route) : fulfillJson(route, { events: [] }),
+    );
+    await addNbaWidget(page);
+    await expect(page.locator(".nba-container")).toHaveText("No games today");
+
+    failing = true;
+    await page.clock.fastForward(60_001);
+    await expect(page.locator(".nba-container")).toHaveText(
+      "Couldn't load NBA scores",
+    );
+  });
+
   test("retries a minute after a failure", async ({ page }) => {
     await page.clock.install();
     let failing = true;

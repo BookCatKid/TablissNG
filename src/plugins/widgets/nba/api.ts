@@ -50,43 +50,64 @@ function getPhase(status: EspnStatus | undefined): GamePhase {
   }
 }
 
+/** A string field, or "" if ESPN sent something else (it is rendered as text). */
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 function toTeam(competitor: EspnCompetitor): Team {
   return {
-    abbreviation: competitor.team?.abbreviation ?? "",
+    abbreviation: text(competitor.team?.abbreviation),
     score: Number(competitor.score) || 0,
-    logo: competitor.team?.logo ?? "",
+    logo: text(competitor.team?.logo),
   };
 }
 
-function toGame(event: EspnEvent): Game | null {
-  const competition = event.competitions?.[0];
-  const competitors = competition?.competitors ?? [];
-  const home = competitors.find((c) => c.homeAway === "home");
-  const away = competitors.find((c) => c.homeAway === "away");
-  if (!home || !away) return null;
+function toGame(event: EspnEvent | null): Game | null {
+  const competition = event?.competitions?.[0];
+  const competitors = Array.isArray(competition?.competitors)
+    ? competition.competitors
+    : [];
+  const home = competitors.find((c) => c?.homeAway === "home");
+  const away = competitors.find((c) => c?.homeAway === "away");
+  if (!event || !home || !away) return null;
 
   const status = competition?.status;
+  const startTime = text(event.date);
+  const phase = getPhase(status);
   return {
     id: String(event.id ?? ""),
-    startTime: event.date ?? "",
-    phase: getPhase(status),
-    period: status?.period ?? 0,
-    clock: status?.displayClock ?? "",
-    detail: status?.type?.shortDetail ?? "",
+    startTime,
+    // The start time is only shown before tip-off. Without a readable one,
+    // show ESPN's own status text instead.
+    phase:
+      phase === "scheduled" && Number.isNaN(Date.parse(startTime))
+        ? "other"
+        : phase,
+    period: typeof status?.period === "number" ? status.period : 0,
+    clock: text(status?.displayClock),
+    detail: text(status?.type?.shortDetail),
     home: toTeam(home),
     away: toTeam(away),
   };
 }
 
-/** Map an ESPN scoreboard response to games. Throws if it is not one. */
+/**
+ * Map an ESPN scoreboard response to games. Throws if it is not one, or if
+ * none of its events can be read (a format change, not a day without games).
+ */
 export function parseScoreboard(json: unknown): Game[] {
   const events = (json as { events?: unknown } | null)?.events;
   if (!Array.isArray(events)) {
     throw new Error("Unexpected ESPN scoreboard response");
   }
-  return (events as EspnEvent[])
+  const games = (events as EspnEvent[])
     .map(toGame)
     .filter((game): game is Game => game !== null);
+  if (events.length > 0 && games.length === 0) {
+    throw new Error("Unreadable ESPN scoreboard events");
+  }
+  return games;
 }
 
 export async function getCurrentGames(loader: API["loader"]): Promise<Cache> {

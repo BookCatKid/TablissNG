@@ -55,23 +55,71 @@ describe("nba/api parseScoreboard", () => {
     expect(byId("7").detail).toBe("Postponed");
   });
 
-  it("skips an event without both a home and an away team", () => {
+  const oneTeamOnly = () => {
     const competition = fixture.events[0].competitions[0];
-    const broken = {
-      events: [
+    return {
+      id: "x",
+      date: "2026-12-06T00:00Z",
+      competitions: [
         {
-          id: "x",
-          date: "2026-12-06T00:00Z",
-          competitions: [
-            {
-              status: competition.status,
-              competitors: [competition.competitors[0]],
-            },
-          ],
+          status: competition.status,
+          competitors: [competition.competitors[0]],
         },
       ],
     };
-    expect(parseScoreboard(broken)).toEqual([]);
+  };
+
+  it("skips an event without both a home and an away team", () => {
+    const games = parseScoreboard({
+      events: [oneTeamOnly(), fixture.events[5]],
+    });
+    expect(games.map((game) => game.id)).toEqual(["6"]);
+  });
+
+  it("throws when no event can be read, instead of reporting no games", () => {
+    expect(() => parseScoreboard({ events: [oneTeamOnly()] })).toThrow();
+  });
+
+  it("keeps an empty day empty", () => {
+    expect(parseScoreboard({ events: [] })).toEqual([]);
+  });
+
+  it("falls back to ESPN's text when a scheduled game has no usable start time", () => {
+    for (const date of [undefined, "not a date"]) {
+      const [game] = parseScoreboard({
+        events: [{ ...fixture.events[0], date }],
+      });
+      expect(game.phase).toBe("other");
+      expect(game.detail).toBe("12/6 - 7:30 PM EST");
+    }
+  });
+
+  it("ignores fields of the wrong type", () => {
+    const base = fixture.events[5];
+    const competition = base.competitions[0];
+    const odd = {
+      ...base,
+      competitions: [
+        {
+          status: {
+            ...competition.status,
+            displayClock: 5,
+            period: "3",
+            type: { ...competition.status.type, shortDetail: {} },
+          },
+          competitors: competition.competitors.map((competitor) => ({
+            ...competitor,
+            team: { abbreviation: { name: "BOS" }, logo: 42 },
+          })),
+        },
+      ],
+    };
+    const [game] = parseScoreboard({ events: [odd] });
+    expect(game.clock).toBe("");
+    expect(game.detail).toBe("");
+    expect(game.period).toBe(0);
+    expect(game.home).toEqual({ abbreviation: "", score: 117, logo: "" });
+    expect(game.away).toEqual({ abbreviation: "", score: 103, logo: "" });
   });
 
   it("uses an empty logo when ESPN omits it", () => {

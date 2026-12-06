@@ -113,11 +113,15 @@ const Nba: FC<Props> = ({
     [],
   );
 
+  // A failed refresh keeps showing cached games, but never an unconfirmed
+  // "No games today": the cached empty list may be from another day.
   let content;
-  if (!cache) {
-    content = failedAt ? <FormattedMessage {...messages.loadFailed} /> : null;
-  } else if (cache.games.length === 0) {
-    content = <FormattedMessage {...messages.noGames} />;
+  if (!cache || cache.games.length === 0) {
+    if (failedAt) {
+      content = <FormattedMessage {...messages.loadFailed} />;
+    } else {
+      content = cache ? <FormattedMessage {...messages.noGames} /> : null;
+    }
   } else {
     content = cache.games.map((game) => (
       <NbaGame
