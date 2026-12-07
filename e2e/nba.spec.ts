@@ -1,4 +1,10 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from "@playwright/test";
 
 import scoreboard from "../src/plugins/widgets/nba/scoreboard.fixture.json";
 import {
@@ -198,6 +204,30 @@ test.describe("NBA Scores widget", () => {
       await expect(page.locator(".nba-container")).toHaveText(
         "None of your teams are playing right now",
       );
+    });
+
+    test("styles the team filter hint as a hint", async ({ page }) => {
+      await page.goto("/");
+      await addWidget(page, "widget/nba");
+      await expandWidgetSettings(page, "NBA Scores");
+      const settings = widgetSettingsFieldset(page, "NBA Scores");
+      await settings.getByText("Open Team Filter").click();
+
+      const styleOf = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { size: parseFloat(style.fontSize), color: style.color };
+        });
+      const hint = await styleOf(
+        settings.getByText("Leave every team unchecked to show all teams"),
+      );
+      const team = await styleOf(
+        settings.getByLabel("Boston Celtics").locator(".."),
+      );
+
+      // Smaller and in the secondary text colour, like other settings hints.
+      expect(hint.size).toBeLessThan(team.size);
+      expect(hint.color).not.toBe(team.color);
     });
   });
 });
