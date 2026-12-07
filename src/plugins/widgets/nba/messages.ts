@@ -11,6 +11,23 @@ export const messages = defineMessages({
     defaultMessage: "Couldn't load NBA scores",
     description: "Shown by the NBA Scores widget when the scores fail to load",
   },
+  onlyLive: {
+    id: "plugins.nba.onlyLive",
+    defaultMessage: "Only show games in progress",
+    description:
+      "NBA Scores setting: hide games that have not started or are over",
+  },
+  teamFilter: {
+    id: "plugins.nba.teamFilter",
+    defaultMessage: "Team Filter",
+    description:
+      "NBA Scores settings section listing the teams to show; appears after 'Open' or 'Close' as a link",
+  },
+  teamFilterHint: {
+    id: "plugins.nba.teamFilterHint",
+    defaultMessage: "Leave every team unchecked to show all teams",
+    description: "Hint above the NBA Scores team checklist",
+  },
   noTeamGames: {
     id: "plugins.nba.noTeamGames",
     defaultMessage: "None of your teams play today",

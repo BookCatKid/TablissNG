@@ -1,7 +1,12 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
 import scoreboard from "../src/plugins/widgets/nba/scoreboard.fixture.json";
-import { addWidget, closeSettings } from "./helpers";
+import {
+  addWidget,
+  closeSettings,
+  expandWidgetSettings,
+  widgetSettingsFieldset,
+} from "./helpers";
 
 const SCOREBOARD_API =
   "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard*";
@@ -21,6 +26,25 @@ function fulfillError(route: Route) {
 async function addNbaWidget(page: Page) {
   await page.goto("/");
   await addWidget(page, "widget/nba");
+  await closeSettings(page);
+}
+
+/** Add the widget with the given teams and options ticked in its settings. */
+async function addFilteredNbaWidget(
+  page: Page,
+  { teams = [], onlyLive = false }: { teams?: string[]; onlyLive?: boolean },
+) {
+  await page.goto("/");
+  await addWidget(page, "widget/nba");
+  await expandWidgetSettings(page, "NBA Scores");
+  const settings = widgetSettingsFieldset(page, "NBA Scores");
+  if (onlyLive) {
+    await settings.getByLabel("Only show games in progress").check();
+  }
+  if (teams.length > 0) {
+    await settings.getByText("Open Team Filter").click();
+    for (const team of teams) await settings.getByLabel(team).check();
+  }
   await closeSettings(page);
 }
 
@@ -104,5 +128,76 @@ test.describe("NBA Scores widget", () => {
     failing = false;
     await page.clock.fastForward(60_001);
     await expect(page.locator(".nba-game")).toHaveCount(7);
+  });
+  test.describe("filters", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route(SCOREBOARD_API, (route) =>
+        fulfillJson(route, scoreboard),
+      );
+    });
+
+    test("shows only the picked teams' games", async ({ page }) => {
+      await addFilteredNbaWidget(page, {
+        teams: ["Boston Celtics", "Los Angeles Lakers"],
+      });
+
+      await expect(page.locator(".nba-game")).toHaveCount(2);
+      await expect(game(page, "BOS")).toBeVisible();
+      await expect(game(page, "LAL")).toBeVisible();
+    });
+
+    test("shows only games in progress", async ({ page }) => {
+      await addFilteredNbaWidget(page, { onlyLive: true });
+
+      await expect(page.locator(".nba-game")).toHaveCount(4);
+      await expect(page.locator(".nba-container")).not.toContainText("Final");
+    });
+
+    test("combines the team filter with games in progress", async ({
+      page,
+    }) => {
+      await addFilteredNbaWidget(page, {
+        teams: ["Boston Celtics", "Los Angeles Lakers"],
+        onlyLive: true,
+      });
+
+      await expect(page.locator(".nba-game")).toHaveCount(1);
+      await expect(game(page, "LAL")).toBeVisible();
+    });
+
+    test("says when the picked teams have no games", async ({ page }) => {
+      await addFilteredNbaWidget(page, { teams: ["Atlanta Hawks"] });
+
+      await expect(page.locator(".nba-container")).toHaveText(
+        "None of your teams play today",
+      );
+    });
+
+    test("says when no game is in progress", async ({ page }) => {
+      await page.unroute(SCOREBOARD_API);
+      await page.route(SCOREBOARD_API, (route) =>
+        fulfillJson(route, {
+          events: [scoreboard.events[0], scoreboard.events[5]],
+        }),
+      );
+      await addFilteredNbaWidget(page, { onlyLive: true });
+
+      await expect(page.locator(".nba-container")).toHaveText(
+        "No games in progress",
+      );
+    });
+
+    test("says when none of the picked teams is playing right now", async ({
+      page,
+    }) => {
+      await addFilteredNbaWidget(page, {
+        teams: ["Boston Celtics"],
+        onlyLive: true,
+      });
+
+      await expect(page.locator(".nba-container")).toHaveText(
+        "None of your teams are playing right now",
+      );
+    });
   });
 });
