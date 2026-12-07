@@ -10,6 +10,7 @@ import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod, PeriodLabel } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, GamePhase, Props, Team } from "./types";
+import { getView } from "./view";
 
 const PHASES_WITH_SCORE: GamePhase[] = [
   "live",
@@ -114,16 +115,11 @@ const Nba: FC<Props> = ({
   );
 
   // A failed refresh keeps showing cached games, but never an unconfirmed
-  // "No games today": the cached empty list may be from another day.
+  // empty line: the cached list may be from another time.
+  const view = getView(cache, data, failedAt !== null);
   let content;
-  if (!cache || cache.games.length === 0) {
-    if (failedAt) {
-      content = <FormattedMessage {...messages.loadFailed} />;
-    } else {
-      content = cache ? <FormattedMessage {...messages.noGames} /> : null;
-    }
-  } else {
-    content = cache.games.map((game) => (
+  if (view.kind === "games") {
+    content = view.games.map((game) => (
       <NbaGame
         key={game.id}
         game={game}
@@ -131,6 +127,8 @@ const Nba: FC<Props> = ({
         timeZone={timeZone}
       />
     ));
+  } else if (view.kind === "empty") {
+    content = <FormattedMessage {...messages[view.message]} />;
   }
 
   return <div className="nba-container">{content}</div>;

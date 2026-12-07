@@ -11,6 +11,24 @@ export const messages = defineMessages({
     defaultMessage: "Couldn't load NBA scores",
     description: "Shown by the NBA Scores widget when the scores fail to load",
   },
+  noTeamGames: {
+    id: "plugins.nba.noTeamGames",
+    defaultMessage: "None of your teams play today",
+    description:
+      "Shown by the NBA Scores widget when there are games today, but none involve the teams picked in its settings",
+  },
+  noLiveGames: {
+    id: "plugins.nba.noLiveGames",
+    defaultMessage: "No games in progress",
+    description:
+      "Shown by the NBA Scores widget, set to show only games in progress, when no game is being played right now",
+  },
+  noLiveTeamGames: {
+    id: "plugins.nba.noLiveTeamGames",
+    defaultMessage: "None of your teams are playing right now",
+    description:
+      "Shown by the NBA Scores widget, set to show only games in progress of the picked teams, when none of those teams is playing right now",
+  },
   quarter: {
     id: "plugins.nba.quarter",
     defaultMessage:
