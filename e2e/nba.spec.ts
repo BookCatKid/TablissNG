@@ -83,6 +83,29 @@ test.describe("NBA Scores widget", () => {
     );
   });
 
+  test("shows team logos by default", async ({ page }) => {
+    await page.route(SCOREBOARD_API, (route) => fulfillJson(route, scoreboard));
+    await addNbaWidget(page);
+
+    const logos = game(page, "BOS - DET").locator("img.icon");
+    await expect(logos).toHaveCount(2);
+    await expect(logos.first()).toHaveAttribute("src", /bos\.png$/);
+  });
+
+  test("hides team logos when turned off", async ({ page }) => {
+    await page.route(SCOREBOARD_API, (route) => fulfillJson(route, scoreboard));
+    await page.goto("/");
+    await addWidget(page, "widget/nba");
+    await expandWidgetSettings(page, "NBA Scores");
+    await widgetSettingsFieldset(page, "NBA Scores")
+      .getByLabel("Display team logo")
+      .uncheck();
+    await closeSettings(page);
+
+    await expect(page.locator(".nba-game")).toHaveCount(7);
+    await expect(page.locator(".nba-game img")).toHaveCount(0);
+  });
+
   test("says when scores could not load", async ({ page }) => {
     await page.route(SCOREBOARD_API, fulfillError);
     await addNbaWidget(page);

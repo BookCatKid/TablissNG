@@ -46,6 +46,6 @@ export type Props = API<Data, Cache>;
 
 export const defaultData: Data = {
   teams: [],
-  displayLogo: false,
+  displayLogo: true,
   onlyLive: false,
 };
