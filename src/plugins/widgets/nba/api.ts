@@ -14,7 +14,7 @@ const EXPIRE_IN = 1 * MINUTES;
 type EspnCompetitor = {
   homeAway?: string;
   score?: string | number;
-  team?: { abbreviation?: string; logo?: string };
+  team?: { id?: unknown; abbreviation?: string; logo?: string };
 };
 
 type EspnStatus = {
@@ -56,7 +56,9 @@ function text(value: unknown): string {
 }
 
 function toTeam(competitor: EspnCompetitor): Team {
+  const id = competitor.team?.id;
   return {
+    id: typeof id === "number" ? String(id) : text(id),
     abbreviation: text(competitor.team?.abbreviation),
     score: Number(competitor.score) || 0,
     logo: text(competitor.team?.logo),

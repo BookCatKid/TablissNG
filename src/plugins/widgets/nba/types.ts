@@ -1,14 +1,19 @@
 import { API } from "../../types";
 
 export type Data = {
+  /** ESPN ids of the teams to show; empty shows every team. */
   teams: string[];
   displayLogo: boolean;
+  /** Show only games in progress. */
+  onlyLive: boolean;
 };
 
 export type GamePhase =
   "scheduled" | "live" | "halftime" | "endOfPeriod" | "final" | "other";
 
 export type Team = {
+  /** ESPN team id, e.g. "2" for Boston; "" if unknown. */
+  id: string;
   abbreviation: string;
   score: number;
   logo: string;
@@ -29,7 +34,7 @@ export type Game = {
   away: Team;
 };
 
-export const CACHE_VERSION = 2;
+export const CACHE_VERSION = 3;
 
 export type Cache = {
   version: typeof CACHE_VERSION;
@@ -42,4 +47,5 @@ export type Props = API<Data, Cache>;
 export const defaultData: Data = {
   teams: [],
   displayLogo: false,
+  onlyLive: false,
 };

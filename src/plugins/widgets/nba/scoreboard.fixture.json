@@ -20,6 +20,7 @@
               "homeAway": "home",
               "score": "0",
               "team": {
+                "id": "18",
                 "abbreviation": "NY",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png"
               }
@@ -28,6 +29,7 @@
               "homeAway": "away",
               "score": "0",
               "team": {
+                "id": "27",
                 "abbreviation": "WSH",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png"
               }
@@ -56,6 +58,7 @@
               "homeAway": "home",
               "score": "78",
               "team": {
+                "id": "25",
                 "abbreviation": "OKC",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png"
               }
@@ -64,6 +67,7 @@
               "homeAway": "away",
               "score": "71",
               "team": {
+                "id": "13",
                 "abbreviation": "LAL",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png"
               }
@@ -92,6 +96,7 @@
               "homeAway": "home",
               "score": "55",
               "team": {
+                "id": "5",
                 "abbreviation": "CLE",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cle.png"
               }
@@ -100,6 +105,7 @@
               "homeAway": "away",
               "score": "49",
               "team": {
+                "id": "19",
                 "abbreviation": "ORL",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png"
               }
@@ -128,6 +134,7 @@
               "homeAway": "home",
               "score": "28",
               "team": {
+                "id": "16",
                 "abbreviation": "MIN",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/min.png"
               }
@@ -136,6 +143,7 @@
               "homeAway": "away",
               "score": "30",
               "team": {
+                "id": "12",
                 "abbreviation": "LAC",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lac.png"
               }
@@ -164,6 +172,7 @@
               "homeAway": "home",
               "score": "110",
               "team": {
+                "id": "7",
                 "abbreviation": "DEN",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png"
               }
@@ -172,6 +181,7 @@
               "homeAway": "away",
               "score": "108",
               "team": {
+                "id": "23",
                 "abbreviation": "SAC",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sac.png"
               }
@@ -200,6 +210,7 @@
               "homeAway": "home",
               "score": "117",
               "team": {
+                "id": "2",
                 "abbreviation": "BOS",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png"
               }
@@ -208,6 +219,7 @@
               "homeAway": "away",
               "score": "103",
               "team": {
+                "id": "8",
                 "abbreviation": "DET",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png"
               }
@@ -236,6 +248,7 @@
               "homeAway": "home",
               "score": "0",
               "team": {
+                "id": "10",
                 "abbreviation": "HOU",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png"
               }
@@ -244,6 +257,7 @@
               "homeAway": "away",
               "score": "0",
               "team": {
+                "id": "21",
                 "abbreviation": "PHX",
                 "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phx.png"
               }
