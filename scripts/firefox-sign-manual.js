@@ -1,6 +1,9 @@
 const fs = require("fs/promises");
 const { execSync } = require("child_process");
 const path = require("path");
+const { existsSync } = require("node:fs");
+
+if (existsSync(".env")) process.loadEnvFile();
 
 const ADDON_ID = "extension@tabliss-maintained";
 const GH_HEADERS = {

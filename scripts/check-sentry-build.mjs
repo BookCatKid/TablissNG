@@ -26,7 +26,8 @@ try {
 if (
   !parsed ||
   !["http:", "https:"].includes(parsed.protocol) ||
-  !parsed.username ||
+  !/^\w+$/.test(parsed.username) ||
+  (parsed.password && !/^\w+$/.test(parsed.password)) ||
   !/^\d+$/.test(parsed.pathname.split("/").at(-1)) ||
   parsed.search ||
   parsed.hash ||
