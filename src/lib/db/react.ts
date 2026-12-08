@@ -46,5 +46,6 @@ export const useKey = <T, K extends DB.Key<T>>(
   db: DB.Database<T>,
   key: K,
 ): [T[K], (val: T[K]) => void] => {
-  return [useValue(db, key), (val) => DB.put(db, key, val)];
+  const setValue = useCallback((val: T[K]) => DB.put(db, key, val), [db, key]);
+  return [useValue(db, key), setValue];
 };

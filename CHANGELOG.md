@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).
+
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
 A quick follow-up release adding privacy-preserving, opt-out Sentry crash reporting and a privacy policy, fixing two Trello widget bugs, and expiring stale cached API responses.
