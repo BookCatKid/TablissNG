@@ -21,11 +21,26 @@ import MoveableWrapper from "./MoveableWrapper";
 interface WidgetProps extends WidgetDisplay {
   id: string;
   children: ReactNode;
+  keepInViewport?: boolean;
 }
+
+const visiblePosition = (
+  pixel: number,
+  layoutSize: number,
+  renderedSize: number,
+  viewportSize: number,
+) => {
+  const travel = viewportSize - layoutSize;
+  const inset = (renderedSize - layoutSize) / 2 + 1;
+  return renderedSize >= viewportSize
+    ? travel / 2
+    : Math.max(inset, Math.min(travel - inset, pixel));
+};
 
 const Widget: FC<WidgetProps> = ({
   id,
   children,
+  keepInViewport = false,
   colour,
   fontFamily,
   fontSize = 24,
@@ -56,12 +71,30 @@ const Widget: FC<WidgetProps> = ({
     if (xPercent !== undefined && yPercent !== undefined && widgetRef.current) {
       const travelX = window.innerWidth - widgetRef.current.offsetWidth;
       const travelY = window.innerHeight - widgetRef.current.offsetHeight;
-      const pixelX = (xPercent / 100) * travelX;
-      const pixelY = (yPercent / 100) * travelY;
+      let pixelX = (xPercent / 100) * travelX;
+      let pixelY = (yPercent / 100) * travelY;
+      if (keepInViewport) {
+        // Free positions use layout dimensions, but centered transforms can
+        // expand a quote past the viewport. Preserve its saved coordinates
+        // and only correct the displayed position when it would be clipped.
+        const bounds = widgetRef.current.getBoundingClientRect();
+        pixelX = visiblePosition(
+          pixelX,
+          widgetRef.current.offsetWidth,
+          bounds.width,
+          window.innerWidth,
+        );
+        pixelY = visiblePosition(
+          pixelY,
+          widgetRef.current.offsetHeight,
+          bounds.height,
+          window.innerHeight,
+        );
+      }
       return { x: pixelX, y: pixelY };
     }
     return { x: x || 0, y: y || 0 };
-  }, [x, y, xPercent, yPercent]);
+  }, [x, y, xPercent, yPercent, keepInViewport]);
 
   const [offset, setOffset] = useState(() => ({ x: x || 0, y: y || 0 }));
 
@@ -89,7 +122,7 @@ const Widget: FC<WidgetProps> = ({
       const pos = getPixelPosition();
       setOffset(pos);
     }
-  }, [position, getPixelPosition]);
+  }, [position, getPixelPosition, scale, rotation]);
 
   // Handle window resize or widget size changes to maintain relative positioning
   useEffect(() => {
@@ -110,7 +143,7 @@ const Widget: FC<WidgetProps> = ({
       window.removeEventListener("resize", handleResize);
       resizeObserver.disconnect();
     };
-  }, [position, getPixelPosition]);
+  }, [position, getPixelPosition, scale, rotation]);
 
   const parsedFont = parseFontFamilyAndFeatures(fontFamily || "");
 

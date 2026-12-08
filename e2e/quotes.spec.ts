@@ -274,3 +274,87 @@ test("position editing drags the quote instead of selecting its text", async ({
     .poll(() => page.evaluate(() => getSelection()?.toString()))
     .toBe("“Move this quote, then select it.”");
 });
+
+for (const xPercent of [0, 100]) {
+  test(`scaled free quotes remain visible at the ${xPercent === 0 ? "left" : "right"} edge`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedQuote(page, {
+      quote:
+        "A long line wraps naturally, even when its widget has been scaled up.",
+      maxWidth: 120,
+      display: {
+        position: "free",
+        scale: 1.5,
+        fontSize: 30,
+        xPercent,
+        yPercent: 50,
+      },
+    });
+    const quote = page.locator(".Quote");
+    const fits = () =>
+      quote.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth;
+      });
+    await expect.poll(fits).toBe(true);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect.poll(fits).toBe(true);
+    await page.reload();
+    await expect.poll(fits).toBe(true);
+  });
+}
+
+test("quotes taller than the screen can be read in full without a dashboard scrollbar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  const quote = longQuote.repeat(4);
+  await seedQuote(page, {
+    quote,
+    maxWidth: 10,
+    display: { position: "free", scale: 1.5, xPercent: 0, yPercent: 100 },
+  });
+  const readFull = page.getByRole("button", { name: "Read full quote" });
+  await expect(readFull).toBeVisible();
+  const box = (await page.locator(".Quote").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(600);
+  await readFull.click();
+  const dialog = page.getByRole("dialog", { name: "Full quote" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("blockquote")).toHaveText(`“${quote}”`);
+  await dialog
+    .locator("blockquote")
+    .click({ clickCount: 3, position: { x: 15, y: 10 } });
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString().trim()))
+    .toBe(`“${quote}”`);
+  await page.keyboard.press("ControlOrMeta+c");
+  await dialog.evaluate((element) => {
+    const input = document.createElement("textarea");
+    input.id = "paste-full-quote";
+    element.append(input);
+    input.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect
+    .poll(async () =>
+      (await page.locator("#paste-full-quote").inputValue()).trim(),
+    )
+    .toBe(`“${quote}”`);
+  await page
+    .locator("#paste-full-quote")
+    .evaluate((element) => element.remove());
+  await dialog.locator(".QuoteDialogAuthor").scrollIntoViewIfNeeded();
+  const author = (await dialog.locator(".QuoteDialogAuthor").boundingBox())!;
+  expect(author.y).toBeGreaterThanOrEqual(0);
+  expect(author.y + author.height).toBeLessThanOrEqual(600);
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(readFull).toBeFocused();
+  await readFull.click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+});

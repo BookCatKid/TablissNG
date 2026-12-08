@@ -15,7 +15,7 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
-- Let quotes wrap to a configurable line width and remain selectable without a hover scrollbar, including in free positioning mode (#200, #196).
+- Let quotes wrap to a configurable line width and remain selectable without a hover scrollbar, including in free positioning mode. Exceptionally tall quotes can be opened in full (#200, #196).
 
 - Include the Sentry DSN in packaged builds and require all build secrets before publishing.
 

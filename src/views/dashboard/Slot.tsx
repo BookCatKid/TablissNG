@@ -17,7 +17,12 @@ const Slot: FC<Props> = ({ position, widgets }) => (
     {widgets.map(({ display, id, key }) => {
       const config = getConfig(key);
       return (
-        <Widget key={id} id={id} {...display}>
+        <Widget
+          key={id}
+          id={id}
+          {...display}
+          keepInViewport={key === "widget/quote"}
+        >
           <Plugin
             id={id}
             component={config.dashboardComponent}
