@@ -2,10 +2,11 @@ import { DB } from "../lib";
 import { importStore } from "./action";
 import {
   getMediaCacheId,
+  isMediaCache,
   MEDIA_CACHE_ID_KEY,
   MEDIA_CACHE_KEY,
-  migrateMediaCache,
 } from "./mediaCache";
+import { restoreLegacyCache } from "./mediaCacheStorage";
 import { cache, db } from "./state";
 
 /** Migrate extension data */
@@ -16,9 +17,9 @@ const migrateExtension = async (): Promise<void> => {
     // Migrate if new database is empty
     if (db.cache.size === 0) {
       importStore(stored[key]);
-      migrateCache();
-      clearDangling();
     }
+    await migrateCache();
+    clearDangling();
     await browser.storage.sync.remove(key);
   }
 };
@@ -28,16 +29,10 @@ const migrateWeb = async (): Promise<void> => {
   const key = "tabliss/data/persist:data";
   const data = localStorage.getItem(key);
   if (data) {
-    // Migrate if new database is empty
-    if (db.cache.size === 0) {
-      try {
-        importStore(JSON.parse(data));
-        migrateCache();
-        clearDangling();
-      } catch {
-        //
-      }
-    }
+    // Retry cache migration even if a previous attempt already saved config.
+    if (db.cache.size === 0) importStore(JSON.parse(data));
+    await migrateCache();
+    clearDangling();
     localStorage.removeItem(key);
   }
 };
@@ -46,29 +41,40 @@ const migrateWeb = async (): Promise<void> => {
 export const migrate = BUILD_TARGET === "web" ? migrateWeb : migrateExtension;
 
 /** Migrate cache data */
-const migrateCache = (): void => {
-  const open = indexedDB.open("tabliss", 3);
-  open.onerror = console.error;
-  open.onsuccess = () => {
-    const read = open.result
-      .transaction("cache")
-      .objectStore("cache")
-      .get("persist:cache");
-    read.onerror = console.error;
-    read.onsuccess = () => {
-      const data: Record<string, unknown> = read.result;
-      const used = findUsedIds();
-      for (const id of used) {
-        if (id in data) DB.put(cache, id, data[id]);
+const migrateCache = async (): Promise<void> => {
+  const data = await new Promise<Record<string, unknown>>((resolve, reject) => {
+    const open = indexedDB.open("tabliss", 3);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const connection = open.result;
+      if (!connection.objectStoreNames.contains("cache")) {
+        connection.close();
+        resolve({});
+        return;
       }
-      migrateMediaCache();
-      // For unexplained reasons this needs to be in a timeout
-      setTimeout(() => {
-        open.result.close();
-        indexedDB.deleteDatabase("tabliss");
-      });
+      const transaction = connection.transaction("cache");
+      const read = transaction.objectStore("cache").get("persist:cache");
+      transaction.onabort = () => {
+        connection.close();
+        reject(transaction.error);
+      };
+      transaction.oncomplete = () => {
+        connection.close();
+        resolve(read.result ?? {});
+      };
     };
-  };
+  });
+  const used = findUsedIds();
+  const entries = Object.entries(data).filter(
+    ([id, value]) =>
+      (used.has(id) || isMediaCache(value)) && DB.get(cache, id) === undefined,
+  );
+  const restored = await restoreLegacyCache(
+    entries,
+    BUILD_TARGET === "firefox",
+  );
+  for (const [id, value] of restored) DB.put(cache, id, value);
+  indexedDB.deleteDatabase("tabliss");
 };
 
 /** Find all used plugin IDs in the database */
@@ -91,7 +97,7 @@ const clearDangling = (): void => {
   for (const [key] of DB.prefix(db, "data/")) {
     if (!used.has(key.substring(5))) DB.del(db, key);
   }
-  for (const [key] of cache) {
-    if (!used.has(key)) DB.del(cache, key);
+  for (const [key, value] of cache) {
+    if (!used.has(key) && !isMediaCache(value)) DB.del(cache, key);
   }
 };

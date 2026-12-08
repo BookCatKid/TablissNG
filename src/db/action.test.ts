@@ -60,7 +60,20 @@ test("can reuse a parsed settings export without mutating it", () => {
   expect(DB.get(cache, background.id)).toBe(media);
 });
 
-test.each([null, [], {}, { version: 4 }, { backgrounds: [] }])(
+test.each([
+  null,
+  [],
+  {},
+  { version: 4 },
+  { backgrounds: [] },
+  { version: 3 },
+  { version: 3, background: null },
+  { version: 3, background: { ...background, display: [] } },
+  { version: 3, background, locale: "invalid_locale" },
+  { version: 3, background, timeZone: "not/a/timezone" },
+  { version: 3, background, focus: "false" },
+  { version: 3, background, "widget/broken": { id: "broken" } },
+])(
   "leaves settings and local media intact when an import is rejected: %j",
   (dump) => {
     const exported = exportStore();

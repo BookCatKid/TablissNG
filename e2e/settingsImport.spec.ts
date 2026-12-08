@@ -82,6 +82,9 @@ test("rejects invalid imports and migrates legacy settings without changing loca
     "null",
     "[]",
     '{"version":4}',
+    '{"version":3}',
+    JSON.stringify({ ...original, background: null }),
+    JSON.stringify({ ...original, timeZone: "bad/timeZone" }),
     '{"backgrounds":[]}',
   ]) {
     const dialog = page.waitForEvent("dialog").then(async (dialog) => {

@@ -8,9 +8,18 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
+- Add a Search widget option to open results and suggestions in a new tab (#204).
+
 ### Fixed
 
-- Preserve locally uploaded wallpapers when importing settings, including legacy settings, and leave current data intact when an import is rejected (#198).
+- Preserve uploaded backgrounds when importing settings, including settings from another device (#198).
+
+- Make keyboard shortcuts available when the dashboard first appears.
+
+- Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).
 
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
