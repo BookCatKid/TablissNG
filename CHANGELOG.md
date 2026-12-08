@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
+
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
 A quick follow-up release adding privacy-preserving, opt-out Sentry crash reporting and a privacy policy, fixing two Trello widget bugs, and expiring stale cached API responses.

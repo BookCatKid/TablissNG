@@ -105,4 +105,32 @@ test.describe("Time date format", () => {
     await settings.getByLabel("Short date format").check();
     await expect(page.locator(".Time h3")).toHaveText("Thu, Oct 1");
   });
+  test("formats abbreviations in each selected locale and retains the choice while the date is hidden", async ({
+    page,
+  }) => {
+    const settings = page.locator(".TimeSettings");
+    await settings.getByLabel("Display date", { exact: true }).check();
+    await settings.getByLabel("Short date format").check();
+    await settings.getByLabel("Display date", { exact: true }).uncheck();
+    await settings.getByLabel("Display date", { exact: true }).check();
+    await expect(settings.getByLabel("Short date format")).toBeChecked();
+
+    const language = page
+      .locator("select")
+      .filter({ has: page.locator('option[value="en-GB"]') });
+    for (const locale of ["de", "ja", "ar", "en-GB"]) {
+      await language.selectOption(locale);
+      const expected = await page.evaluate(
+        (locale) =>
+          new Intl.DateTimeFormat(locale, {
+            timeZone: "UTC",
+            day: "numeric",
+            month: "short",
+            weekday: "short",
+          }).format(new Date("2026-10-01T00:30:00Z")),
+        locale,
+      );
+      await expect(page.locator(".Time h3")).toHaveText(expected);
+    }
+  });
 });
