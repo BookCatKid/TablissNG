@@ -8,13 +8,19 @@ import Crashed from "./Crashed";
 
 type Props = {
   id: string;
+  cacheId?: string;
   component: ComponentType<API<any, any>>;
   defaultData: unknown;
 };
 
-const Plugin: FC<Props> = ({ id, component: Component, defaultData }) => {
+const Plugin: FC<Props> = ({
+  id,
+  cacheId,
+  component: Component,
+  defaultData,
+}) => {
   // Create plugin API
-  const api = useApi(id, defaultData);
+  const api = useApi(id, defaultData, cacheId);
 
   return <Component {...api} />;
 };

@@ -15,6 +15,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Preserve uploaded backgrounds when importing settings, including settings from another device (#198).
+
 - Make keyboard shortcuts available when the dashboard first appears.
 
 - Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).

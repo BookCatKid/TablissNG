@@ -4,6 +4,7 @@ import { DB } from "../lib";
 import migrateFrom2 from "./migrations/migrate2";
 import { selectWidgets } from "./select";
 import { BackgroundDisplay, cache, db, WidgetDisplay } from "./state";
+import { validateImport } from "./validateImport";
 
 export const createId = (): string => nanoid(12);
 
@@ -138,18 +139,19 @@ export const toggleFocus = () => {
 
 /** Import database from a dump */
 export const importStore = (dump: any): void => {
-  // TODO: Add proper schema validation
-  if (typeof dump !== "object" || dump === null)
+  if (typeof dump !== "object" || dump === null || Array.isArray(dump))
     throw new TypeError("Unexpected format");
 
-  resetStore();
   if ("backgrounds" in dump) {
     // Version 2 config
-    DB.put(db, `widget/default-time`, null);
-    DB.put(db, `widget/default-greeting`, null);
-    dump = migrateFrom2(dump);
+    dump = {
+      "widget/default-time": null,
+      "widget/default-greeting": null,
+      ...migrateFrom2(dump),
+    };
   } else if (dump.version === 3) {
     // Version 3 config
+    dump = { ...dump };
     delete dump.version;
   } else if (dump.version > 3) {
     // Future version
@@ -158,6 +160,8 @@ export const importStore = (dump: any): void => {
     // Unknown version
     throw new TypeError("Unknown settings version");
   }
+  validateImport(dump);
+  clear(db);
   // @ts-ignore
   Object.entries(dump).forEach(([key, val]) => DB.put(db, key, val));
 };

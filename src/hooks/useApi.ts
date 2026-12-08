@@ -7,9 +7,9 @@ import { API } from "../plugins";
 
 // TODO: consider alternative ways to supply api that isn't eager loading
 //       the entire object for every plugin
-export function useApi(id: string, defaultData: unknown): API {
+export function useApi(id: string, defaultData: unknown, cacheId = id): API {
   // Cache
-  const [cache, setCache] = useKey(cacheDb, id);
+  const [cache, setCache] = useKey(cacheDb, cacheId);
 
   // Data
   const [storedData, setData] = useKey(db, `data/${id}`);
