@@ -10,6 +10,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Make keyboard shortcuts available when the dashboard first appears.
+
 - Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).
 
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
