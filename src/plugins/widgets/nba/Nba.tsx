@@ -1,6 +1,6 @@
 import "./Nba.sass";
 
-import { type FC, useState } from "react";
+import { type FC, useRef, useState } from "react";
 import { FormattedMessage } from "react-intl";
 
 import { db } from "../../../db/state";
@@ -10,6 +10,7 @@ import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod, PeriodLabel } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, GamePhase, Props, Team } from "./types";
+import { useOverflowEdges } from "./useOverflowEdges";
 import { usePageVisible } from "./usePageVisible";
 import { getView, isInProgress } from "./view";
 
@@ -109,6 +110,10 @@ const Nba: FC<Props> = ({
   // Do not refresh in a tab nobody is looking at; once it is shown again, the
   // overdue refresh runs straight away.
   const visible = usePageVisible();
+  // Fade an edge with more games past it, so a game cut off by the height limit
+  // reads as more to scroll to rather than a stray label.
+  const listRef = useRef<HTMLDivElement>(null);
+  const edges = useOverflowEdges(listRef);
 
   useCachedEffect(
     () => {
@@ -137,7 +142,16 @@ const Nba: FC<Props> = ({
     content = <FormattedMessage {...messages[view.message]} />;
   }
 
-  return <div className="nba-container">{content}</div>;
+  let className = "nba-container";
+  if (edges.top) className += " fade-top";
+  if (edges.bottom) className += " fade-bottom";
+
+  return (
+    <div ref={listRef} className={className}>
+      {/* One child for useOverflowEdges to watch as the games change. */}
+      <div>{content}</div>
+    </div>
+  );
 };
 
 export default Nba;

@@ -253,6 +253,62 @@ test.describe("NBA Scores widget", () => {
       expect(hint.color).not.toBe(team.color);
     });
   });
+
+  test.describe("edge fade", () => {
+    const list = (page: Page) => page.locator(".nba-container");
+    const maskOf = (locator: Locator) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return style.maskImage || style.webkitMaskImage;
+      });
+
+    test("fades the bottom edge while more games are below", async ({
+      page,
+    }) => {
+      await page.route(SCOREBOARD_API, (route) =>
+        fulfillJson(route, scoreboard),
+      );
+      await addNbaWidget(page);
+      await expect(page.locator(".nba-game")).toHaveCount(7);
+
+      await expect(list(page)).toHaveClass(/\bfade-bottom\b/);
+      await expect(list(page)).not.toHaveClass(/\bfade-top\b/);
+      expect(await maskOf(list(page))).toContain("gradient");
+    });
+
+    test("fades the top edge instead once scrolled to the end", async ({
+      page,
+    }) => {
+      await page.route(SCOREBOARD_API, (route) =>
+        fulfillJson(route, scoreboard),
+      );
+      await addNbaWidget(page);
+      await expect(page.locator(".nba-game")).toHaveCount(7);
+
+      await list(page).hover();
+      // Firefox scrolls about a box's height per wheel event, so keep going.
+      await expect(async () => {
+        await page.mouse.wheel(0, 1000);
+        expect(await list(page).getAttribute("class")).not.toContain(
+          "fade-bottom",
+        );
+      }).toPass();
+      await expect(list(page)).toHaveClass(/\bfade-top\b/);
+      await expect(list(page)).not.toHaveClass(/\bfade-bottom\b/);
+    });
+
+    test("does not fade when every game fits", async ({ page }) => {
+      await page.route(SCOREBOARD_API, (route) =>
+        fulfillJson(route, scoreboard),
+      );
+      await addFilteredNbaWidget(page, { teams: ["Boston Celtics"] });
+      await expect(page.locator(".nba-game")).toHaveCount(1);
+
+      await expect(list(page)).not.toHaveClass(/fade-/);
+      expect(await maskOf(list(page))).toBe("none");
+    });
+  });
+
   test.describe("refresh", () => {
     /** Serve the fixture, then later responses from `next`; counts requests. */
     async function serveScoreboard(page: Page, first: unknown, next = first) {
