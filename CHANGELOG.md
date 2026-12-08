@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
+
 ### Fixed
 
 - Make keyboard shortcuts available when the dashboard first appears.
