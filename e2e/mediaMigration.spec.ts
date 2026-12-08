@@ -155,14 +155,12 @@ for (const [legacyDatabase, raw, preserveNew] of [
           connection.close();
         }
       });
-    await expect
-      .poll(savedFiles)
-      .toEqual([
-        {
-          name: preserveNew ? "new-wallpaper.png" : "old-wallpaper.png",
-          bytes,
-        },
-      ]);
+    await expect.poll(savedFiles).toEqual([
+      {
+        name: preserveNew ? "new-wallpaper.png" : "old-wallpaper.png",
+        bytes,
+      },
+    ]);
     await page.reload();
     await expect(page.locator(".Dashboard .Image")).toBeVisible();
     expect(await savedFiles()).toEqual([
@@ -190,4 +188,63 @@ test("simultaneous tabs claim one collection and retain it on reload", async ({
       firefox: false,
     }),
   ).toBe(selected[0]);
+});
+
+test("a blocked legacy upgrade shows a recoverable error and preserves uploads for retry", async ({
+  context,
+  page,
+}) => {
+  await page.goto("/migration-fixture.html");
+  const oldTab = await context.newPage();
+  await oldTab.goto("/migration-fixture.html");
+  const bytes = Array.from(
+    await readFile(path.join(__dirname, "fixtures/pixel.png")),
+  );
+  await oldTab.evaluate(async (bytes) => {
+    localStorage.setItem(
+      "tabliss/data/persist:data",
+      JSON.stringify({
+        backgrounds: [
+          { id: "legacy", key: "background/image", display: {}, active: true },
+        ],
+        widgets: [],
+        data: {},
+      }),
+    );
+    await new Promise<void>((resolve) => {
+      const open = indexedDB.open("tabliss", 2);
+      open.onupgradeneeded = () => open.result.createObjectStore("cache");
+      open.onsuccess = () => {
+        // Keep this connection open until the old tab closes.
+        Reflect.set(window, "legacyConnection", open.result);
+        open.result.onversionchange = () =>
+          Reflect.set(window, "upgradeRequested", true);
+        const tx = open.result.transaction("cache", "readwrite");
+        tx.objectStore("cache").put(
+          {
+            legacy: [
+              new File([new Uint8Array(bytes)], "legacy.png", {
+                type: "image/png",
+              }),
+            ],
+          },
+          "persist:cache",
+        );
+        tx.oncomplete = () => resolve();
+      };
+    });
+  }, bytes);
+  await page.goto("/");
+  await expect
+    .poll(() => oldTab.evaluate(() => Reflect.get(window, "upgradeRequested")))
+    .toBe(true);
+  await expect(
+    page.getByText("Couldn't load settings", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".Dashboard")).toHaveCount(0);
+  await oldTab.close();
+  await page.reload();
+  await expect(page.locator(".Dashboard .Image")).toBeVisible();
+  await openSettings(page);
+  await expect(page.locator(".media-count")).toContainText("1 media uploaded");
 });

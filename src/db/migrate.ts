@@ -45,6 +45,12 @@ const migrateCache = async (): Promise<void> => {
   const data = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const open = indexedDB.open("tabliss", 3);
     open.onerror = () => reject(open.error);
+    open.onblocked = () =>
+      reject(
+        new Error(
+          "Close older Tabliss tabs and reload to migrate uploaded backgrounds",
+        ),
+      );
     open.onsuccess = () => {
       const connection = open.result;
       if (!connection.objectStoreNames.contains("cache")) {

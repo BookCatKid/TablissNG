@@ -41,10 +41,13 @@ export async function migrateMediaCache(): Promise<void> {
   );
   let candidate = getMediaCacheId();
   if (DB.get(cache, candidate) === undefined) {
-    candidate =
-      entries.find(([id, value]) =>
-        isMediaCache(value, id === preferredId),
-      )?.[0] ?? MEDIA_CACHE_KEY;
+    const existing = entries.find(([id, value]) =>
+      isMediaCache(value, id === preferredId),
+    );
+    // A failed legacy migration may be retried on the next visit. Do not
+    // permanently select an empty fallback before its files can be loaded.
+    if (!existing) return;
+    candidate = existing[0];
   }
   const selected = await claimMediaCacheId({
     candidate,

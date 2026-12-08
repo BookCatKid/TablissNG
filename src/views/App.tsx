@@ -139,9 +139,15 @@ const Root: FC = () => {
       .then(async () => {
         await migrate();
         await migrateMediaCache();
+        setReady(true);
       })
-      .catch(handleError(intl.formatMessage(messages.openCacheWarning), false))
-      .finally(() => setReady(true));
+      .catch(
+        handleError(
+          intl.formatMessage(messages.openCacheWarning),
+          true,
+          "load",
+        ),
+      );
 
     return () => {
       // Remove error subscriptions
