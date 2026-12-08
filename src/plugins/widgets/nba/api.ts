@@ -2,7 +2,7 @@
 // key and allows cross-origin requests. Everything ESPN-specific lives in this
 // file, so switching sources later only means changing it.
 
-import { MINUTES } from "../../../utils";
+import { MINUTES, SECONDS } from "../../../utils";
 import { API } from "../../types";
 import { Cache, CACHE_VERSION, Game, GamePhase, Team } from "./types";
 
@@ -10,6 +10,9 @@ export const SCOREBOARD_URL =
   "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
 
 const EXPIRE_IN = 1 * MINUTES;
+// ESPN caches the scoreboard for only a few seconds, so live scores can be
+// fetched often without asking for data that has not changed yet.
+const LIVE_EXPIRE_IN = 15 * SECONDS;
 
 type EspnCompetitor = {
   homeAway?: string;
@@ -139,11 +142,18 @@ export function readCache(cache: unknown): Cache | undefined {
   return undefined;
 }
 
-/** When to fetch next: now, or a minute after the last fetch or failure. */
+/**
+ * When to fetch next: now if nothing is loaded; 15 seconds after the last
+ * fetch while a shown game is in progress (`live`), otherwise a minute; and
+ * a minute after a failure, so a failing source is not asked every 15 seconds.
+ */
 export function getExpiry(
   cache: Cache | undefined,
   failedAt: number | null,
+  live: boolean,
 ): number {
   if (!cache && failedAt === null) return 0;
-  return Math.max(cache?.timestamp ?? 0, failedAt ?? 0) + EXPIRE_IN;
+  const fetchedAt = cache?.timestamp ?? 0;
+  if (failedAt !== null && failedAt >= fetchedAt) return failedAt + EXPIRE_IN;
+  return fetchedAt + (live ? LIVE_EXPIRE_IN : EXPIRE_IN);
 }

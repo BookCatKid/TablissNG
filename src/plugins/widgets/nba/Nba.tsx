@@ -10,7 +10,7 @@ import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod, PeriodLabel } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, GamePhase, Props, Team } from "./types";
-import { getView } from "./view";
+import { getView, isInProgress } from "./view";
 
 const PHASES_WITH_SCORE: GamePhase[] = [
   "live",
@@ -100,6 +100,11 @@ const Nba: FC<Props> = ({
   const timeZone = useValue(db, "timeZone");
   const cache = readCache(storedCache);
   const [failedAt, setFailedAt] = useState<number | null>(null);
+  // A failed refresh keeps showing cached games, but never an unconfirmed
+  // empty line: the cached list may be from another time.
+  const view = getView(cache, data, failedAt !== null);
+  // Refresh faster while a game the widget shows is being played.
+  const live = view.kind === "games" && view.games.some(isInProgress);
 
   useCachedEffect(
     () => {
@@ -110,13 +115,10 @@ const Nba: FC<Props> = ({
         })
         .catch(() => setFailedAt(Date.now()));
     },
-    getExpiry(cache, failedAt),
+    getExpiry(cache, failedAt, live),
     [],
   );
 
-  // A failed refresh keeps showing cached games, but never an unconfirmed
-  // empty line: the cached list may be from another time.
-  const view = getView(cache, data, failedAt !== null);
   let content;
   if (view.kind === "games") {
     content = view.games.map((game) => (

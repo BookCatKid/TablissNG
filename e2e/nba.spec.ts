@@ -253,4 +253,63 @@ test.describe("NBA Scores widget", () => {
       expect(hint.color).not.toBe(team.color);
     });
   });
+  test.describe("refresh", () => {
+    /** Serve the fixture, then later responses from `next`; counts requests. */
+    async function serveScoreboard(page: Page, first: unknown, next = first) {
+      const served = { count: 0 };
+      await page.route(SCOREBOARD_API, (route) => {
+        served.count += 1;
+        return fulfillJson(route, served.count === 1 ? first : next);
+      });
+      return served;
+    }
+
+    test("refreshes every 15 seconds while a game is in progress", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      const later = structuredClone(scoreboard);
+      // Game 2 is OKC (home, 78) v LAL, in progress.
+      later.events[1].competitions[0].competitors[0].score = "80";
+      const served = await serveScoreboard(page, scoreboard, later);
+      await addNbaWidget(page);
+      await expect(game(page, "OKC - LAL")).toContainText("78");
+
+      await page.clock.fastForward(15_001);
+      await expect(game(page, "OKC - LAL")).toContainText("80");
+      expect(served.count).toBe(2);
+    });
+
+    test("checks once a minute when no game is in progress", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      const notLive = { events: [scoreboard.events[0], scoreboard.events[5]] };
+      const served = await serveScoreboard(page, notLive);
+      await addNbaWidget(page);
+      await expect(page.locator(".nba-game")).toHaveCount(2);
+
+      await page.clock.fastForward(15_001);
+      await page.waitForTimeout(500);
+      expect(served.count).toBe(1);
+
+      await page.clock.fastForward(45_000);
+      await expect.poll(() => served.count).toBe(2);
+    });
+
+    test("checks once a minute when the shown games are not in progress", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      const served = await serveScoreboard(page, scoreboard);
+      // Boston's game is final; other games in the fixture are in progress.
+      await addFilteredNbaWidget(page, { teams: ["Boston Celtics"] });
+      await expect(page.locator(".nba-game")).toHaveCount(1);
+      const before = served.count;
+
+      await page.clock.fastForward(15_001);
+      await page.waitForTimeout(500);
+      expect(served.count).toBe(before);
+    });
+  });
 });
