@@ -19,6 +19,12 @@ on:
         type: boolean
         default: false
 
+      upload_sourcemaps:
+        description: "Upload Sentry source maps before packaging published builds"
+        required: false
+        type: boolean
+        default: false
+
 jobs:
   build:
     name: Build ${{ matrix.build_target }}
@@ -60,6 +66,14 @@ jobs:
 
       - name: Build ${{ matrix.build_target }}
         run: pnpm run build:${{ matrix.build_target }}
+        env:
+          SENTRY_SOURCEMAPS: ${{ inputs.upload_sourcemaps && '1' || '' }}
+
+      - name: Upload Sentry source maps
+        if: inputs.upload_sourcemaps
+        run: pnpm run sentry:sourcemaps "${{ matrix.build_target }}" --no-build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
