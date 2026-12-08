@@ -13,11 +13,21 @@ on:
         required: false
         type: string
         default: ""
+      require_secrets:
+        description: "Require all build secrets for published builds"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
     name: Build ${{ matrix.build_target }}
     runs-on: ubuntu-latest
+    env:
+      GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+      UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
+      TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
     strategy:
       matrix:
         build_target:
@@ -29,6 +39,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+
+      - name: Require build secrets
+        if: inputs.require_secrets
+        run: |
+          for secret in GIPHY_API_KEY UNSPLASH_API_KEY TRELLO_API_KEY SENTRY_DSN; do
+            if [[ "${!secret}" =~ ^[[:space:]]*$ ]]; then
+              echo "::error::Missing required build secret: $secret"
+              exit 1
+            fi
+          done
+
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -39,10 +60,6 @@ jobs:
 
       - name: Build ${{ matrix.build_target }}
         run: pnpm run build:${{ matrix.build_target }}
-        env:
-          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
-          UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
-          TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

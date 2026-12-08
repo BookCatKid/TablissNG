@@ -15,6 +15,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Include the Sentry DSN in packaged builds and require all build secrets before publishing.
+
 - Preserve uploaded backgrounds when importing settings, including settings from another device (#198).
 
 - Make keyboard shortcuts available when the dashboard first appears.

@@ -33,6 +33,7 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       ref: ${{ inputs.ref }}
+      require_secrets: true
     secrets: inherit
 
   upload-firefox-store:
