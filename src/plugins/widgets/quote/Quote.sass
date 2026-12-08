@@ -1,12 +1,77 @@
 .Quote
-    overflow-y: hidden
-    max-height: 33vh
+    margin: 0
+    inline-size: max-content
+    max-inline-size: min(var(--quote-width), calc((100vw - 2rem) / var(--widget-scale, 1)))
+    white-space: normal
+    overflow-wrap: anywhere
 
-    &:hover
-        overflow-y: auto
+    .QuoteText
+        margin: 0
+        max-block-size: max(1.4em, calc((100vh - 8rem) / var(--widget-scale, 1) - 2em))
+        overflow: hidden
 
-    h4
-        line-height: 1.25 !important
+    .QuoteReadFull
+        background: transparent
+        border: 0
+        cursor: pointer
+        margin-block-start: 0.5em
+        padding: 0
+        color: inherit
+        font-size: 0.65em
+        text-decoration: underline
 
-    sub
-        bottom: 0
+    .QuoteContent
+        margin: 0
+        font-size: 1em
+        font-weight: bold
+        line-height: 1.4
+
+    .QuoteAuthor
+        margin-block-start: 0.4em
+        font-size: 0.75em
+        line-height: 1.4
+
+.weight-override .QuoteContent
+    font-weight: inherit
+
+body:not(.no-highlight) .Quote
+    user-select: text
+
+.Widget.drag-selected .Quote
+    user-select: none
+
+.QuoteDialog
+    box-sizing: border-box
+    inline-size: min(60ch, calc(100vw - 2rem))
+    max-block-size: calc(100vh - 2rem)
+    padding: 1.5rem
+    border: 1px solid var(--border-main)
+    border-radius: 0.75rem
+    background: var(--bg-main)
+    color: var(--text-main)
+    font-size: 1.25rem
+    line-height: 1.4
+    text-align: start
+    white-space: normal
+    overflow-wrap: anywhere
+
+    &::backdrop
+        background: var(--light-bg-overlay)
+
+    header
+        display: flex
+        align-items: center
+        justify-content: space-between
+        gap: 1rem
+
+    h2
+        font-size: 1.1em
+
+    button
+        font-size: 0.8em
+
+    blockquote
+        margin: 1em 0
+
+    .QuoteDialogAuthor
+        font-size: 0.85em

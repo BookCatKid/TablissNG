@@ -4,10 +4,27 @@ import { FormattedMessage } from "react-intl";
 
 import { pluginMessages, timingMessages } from "../../../locales/messages";
 import { HOURS, MINUTES } from "../../../utils";
-import { defaultData, Props } from "./types";
+import { defaultData, Props, quoteWidth } from "./types";
 
 const QuoteSettings: FC<Props> = ({ data = defaultData, setData }) => (
   <div className="QuoteSettings">
+    <label>
+      <FormattedMessage
+        id="plugins.quotes.maxWidth"
+        defaultMessage="Maximum line width (characters)"
+        description="Maximum width of quote text, measured in approximate character widths"
+      />
+      <input
+        type="number"
+        min="10"
+        max="120"
+        value={data.maxWidth || ""}
+        onChange={(event) =>
+          setData({ ...data, maxWidth: Number(event.target.value) })
+        }
+        onBlur={() => setData({ ...data, maxWidth: quoteWidth(data.maxWidth) })}
+      />
+    </label>
     {/* <h5><FormattedMessage
           id="plugins.quotes.dailyQuotes"
           defaultMessage="Daily Quotes"
