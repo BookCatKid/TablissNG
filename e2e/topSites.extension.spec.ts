@@ -32,6 +32,7 @@ for (const initiallyGranted of [true, false]) {
             else return Promise.resolve(granted);
           };
           api.permissions.request = (_details, callback) => {
+            granted = true;
             if (callback) callback(true);
             else return Promise.resolve(true);
           };
@@ -82,7 +83,7 @@ for (const initiallyGranted of [true, false]) {
       await settings.locator('input[type="number"]').first().blur();
       await closeSettings(page);
       // Observe a quiet interval after both cache and settings updates.
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(1100);
       await expect(page.locator("html")).toHaveAttribute(
         "data-top-sites-calls",
         "1",
@@ -90,6 +91,17 @@ for (const initiallyGranted of [true, false]) {
       await expect(
         page.locator('.Links .Link[href="https://example.com/"]'),
       ).toBeVisible();
+
+      await addWidget(page, "widget/topSites");
+      await closeSettings(page);
+      await expect(
+        page.locator('.Links .Link[href="https://example.com/"]'),
+      ).toHaveCount(2);
+      await page.waitForTimeout(1100);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-top-sites-calls",
+        "2",
+      );
     } finally {
       await closeExtension(session);
     }

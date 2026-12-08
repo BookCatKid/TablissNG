@@ -18,6 +18,10 @@ const entry = {
 };
 
 test.beforeEach(async ({ page }) => {
+  // Keep startup network errors from satisfying the APOD error indicator early.
+  await page.route("https://api.unsplash.com/**", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route("https://assets.science.nasa.gov/**", (route) =>
     route.fulfill({
       path: path.join(__dirname, "fixtures", "pixel.png"),
