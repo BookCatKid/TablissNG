@@ -151,6 +151,7 @@ export const importStore = (dump: any): void => {
     };
   } else if (dump.version === 3) {
     // Version 3 config
+    dump = { ...dump };
     delete dump.version;
   } else if (dump.version > 3) {
     // Future version

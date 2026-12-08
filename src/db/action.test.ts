@@ -49,6 +49,17 @@ test("reimports settings without deleting uploaded media or other local cache", 
   }
 });
 
+test("can reuse a parsed settings export without mutating it", () => {
+  const exported = Object.freeze(JSON.parse(exportStore()));
+
+  importStore(exported);
+  importStore(exported);
+
+  expect(JSON.parse(exportStore())).toEqual(exported);
+  expect(exported.version).toBe(3);
+  expect(DB.get(cache, background.id)).toBe(media);
+});
+
 test.each([null, [], {}, { version: 4 }, { backgrounds: [] }])(
   "leaves settings and local media intact when an import is rejected: %j",
   (dump) => {

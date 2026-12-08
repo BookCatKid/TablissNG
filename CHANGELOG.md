@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve locally uploaded wallpapers when importing settings, including legacy settings, and leave current data intact when an import is rejected (#198).
+
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
 A quick follow-up release adding privacy-preserving, opt-out Sentry crash reporting and a privacy policy, fixing two Trello widget bugs, and expiring stale cached API responses.
