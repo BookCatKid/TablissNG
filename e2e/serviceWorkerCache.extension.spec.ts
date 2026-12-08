@@ -29,6 +29,11 @@ type WorkboxEntry = { id: string; url: string; timestamp: number };
 
 /** Wait until the Workbox service worker controls the page. */
 async function waitForServiceWorker(page: Page): Promise<void> {
+  // A cold extension worker can take longer than the assertion timeout to
+  // activate on CI. Wait for activation before checking that it claimed us.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   await expect
     .poll(() =>
       page.evaluate(() => navigator.serviceWorker.controller !== null),
