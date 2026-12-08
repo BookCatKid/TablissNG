@@ -4,14 +4,13 @@ import { type FC, useRef, useState } from "react";
 import { FormattedMessage } from "react-intl";
 
 import { db } from "../../../db/state";
-import { useCachedEffect } from "../../../hooks";
+import { useCachedEffect, usePageVisible } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
 import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod, PeriodLabel } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, GamePhase, Props, Team } from "./types";
 import { useOverflowEdges } from "./useOverflowEdges";
-import { usePageVisible } from "./usePageVisible";
 import { getView, isInProgress } from "./view";
 
 const PHASES_WITH_SCORE: GamePhase[] = [

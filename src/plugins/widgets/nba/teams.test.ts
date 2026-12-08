@@ -1,4 +1,4 @@
-import fixture from "./scoreboard.fixture.json";
+import fixture from "../../../../e2e/fixtures/nba-scoreboard.json";
 import { TEAMS } from "./teams";
 
 describe("nba/teams", () => {

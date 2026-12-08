@@ -1,5 +1,5 @@
 import { parseScoreboard } from "./api";
-import fixture from "./scoreboard.fixture.json";
+import fixture from "../../../../e2e/fixtures/nba-scoreboard.json";
 import { Cache, CACHE_VERSION, Game } from "./types";
 import { filterGames, getView } from "./view";
 

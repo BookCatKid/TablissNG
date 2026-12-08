@@ -6,7 +6,7 @@ import {
   test,
 } from "@playwright/test";
 
-import scoreboard from "../src/plugins/widgets/nba/scoreboard.fixture.json";
+import scoreboard from "./fixtures/nba-scoreboard.json";
 import {
   addWidget,
   closeSettings,

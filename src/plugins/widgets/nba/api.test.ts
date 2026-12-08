@@ -1,6 +1,6 @@
 import { MINUTES, SECONDS } from "../../../utils";
 import { getExpiry, parseScoreboard, readCache } from "./api";
-import fixture from "./scoreboard.fixture.json";
+import fixture from "../../../../e2e/fixtures/nba-scoreboard.json";
 import { CACHE_VERSION } from "./types";
 
 describe("nba/api parseScoreboard", () => {
