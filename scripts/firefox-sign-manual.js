@@ -15,6 +15,7 @@ async function run() {
     if (!process.env.GITHUB_TOKEN) missing.push("GITHUB_TOKEN");
     if (!process.env.WEB_EXT_API_KEY) missing.push("WEB_EXT_API_KEY");
     if (!process.env.WEB_EXT_API_SECRET) missing.push("WEB_EXT_API_SECRET");
+    if (!process.env.SENTRY_DSN?.trim()) missing.push("SENTRY_DSN");
 
     if (missing.length > 0) {
       throw new Error(`Missing secrets: ${missing.join(", ")}`);
@@ -44,6 +45,9 @@ async function run() {
 
     console.log("Building and signing...");
     execSync("pnpm run build:firefox", { stdio: "inherit" });
+    execSync("node scripts/check-sentry-build.mjs firefox", {
+      stdio: "inherit",
+    });
 
     // Honestly no idea if this even works
     const manifestPath = "./dist/firefox/manifest.json";

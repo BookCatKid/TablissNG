@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ""
+      require_sentry_dsn:
+        description: "Reject release artifacts without Sentry crash reporting configured"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -43,6 +48,13 @@ jobs:
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
           TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+
+      - name: Verify Sentry configuration in built JavaScript
+        run: node scripts/check-sentry-build.mjs "${{ matrix.build_target }}"
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          REQUIRE_SENTRY_DSN: ${{ inputs.require_sentry_dsn }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
