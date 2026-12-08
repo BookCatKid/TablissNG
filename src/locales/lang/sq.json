@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "Arsyet e zhvilluesve",
   "plugins.quotes.dwylQuotes": "Thënie nga 'dwyl'",
   "plugins.quotes.hourlyQuotes": "Thënie çdo orë",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "Thënie e rastësishme",
   "plugins.quotes.randomBibleVerse": "Varg biblik i rastësishëm",
   "plugins.quotes.randomBibleVerseDescription": "Vargjet më frymëzuese nga Bibla.",

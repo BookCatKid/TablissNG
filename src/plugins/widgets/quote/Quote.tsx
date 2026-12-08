@@ -1,10 +1,10 @@
 import "./Quote.sass";
 
-import type { FC } from "react";
+import type { CSSProperties, FC } from "react";
 
 import { useCachedEffect } from "../../../hooks";
 import { getQuote } from "./api";
-import { defaultData, Props } from "./types";
+import { defaultData, Props, quoteWidth } from "./types";
 
 const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   useCachedEffect(
@@ -18,17 +18,17 @@ const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   if (!cache) return null;
 
   return (
-    <div className="Quote">
-      <h4 className="QuoteContent">
-        “{cache.quote}”
-        {cache.author && (
-          <sub>
-            <br />
-            &mdash; {cache.author}
-          </sub>
-        )}
-      </h4>
-    </div>
+    <figure
+      className="Quote"
+      style={
+        { "--quote-width": `${quoteWidth(data.maxWidth)}ch` } as CSSProperties
+      }
+    >
+      <blockquote className="QuoteContent">“{cache.quote}”</blockquote>
+      {cache.author && (
+        <figcaption className="QuoteAuthor">&mdash; {cache.author}</figcaption>
+      )}
+    </figure>
   );
 };
 

@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "Developer Excuses",
   "plugins.quotes.dwylQuotes": "Quotes from 'dwyl'",
   "plugins.quotes.hourlyQuotes": "Hourly Quotes",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "Random Quotable Quote",
   "plugins.quotes.randomBibleVerse": "Random Bible Verse",
   "plugins.quotes.randomBibleVerseDescription": "Top inspirational verses from the Bible.",

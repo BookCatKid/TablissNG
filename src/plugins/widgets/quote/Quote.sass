@@ -1,12 +1,26 @@
 .Quote
-    overflow-y: hidden
-    max-height: 33vh
+    margin: 0
+    inline-size: max-content
+    max-inline-size: min(var(--quote-width), calc((100vw - 2rem) / var(--widget-scale, 1)))
+    white-space: normal
+    overflow-wrap: anywhere
 
-    &:hover
-        overflow-y: auto
+    .QuoteContent
+        margin: 0
+        font-size: 1em
+        font-weight: bold
+        line-height: 1.4
 
-    h4
-        line-height: 1.25 !important
+    .QuoteAuthor
+        margin-block-start: 0.4em
+        font-size: 0.75em
+        line-height: 1.4
 
-    sub
-        bottom: 0
+.weight-override .QuoteContent
+    font-weight: inherit
+
+body:not(.no-highlight) .Quote
+    user-select: text
+
+.Widget.drag-selected .Quote
+    user-select: none

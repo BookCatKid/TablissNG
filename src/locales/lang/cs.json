@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "Výmluvy vývojářů",
   "plugins.quotes.dwylQuotes": "Citáty z 'dwyl'",
   "plugins.quotes.hourlyQuotes": "Hodinové citáty",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "Náhodný citát z Quotable",
   "plugins.quotes.randomBibleVerse": "Náhodný verš z Bible",
   "plugins.quotes.randomBibleVerseDescription": "Nejinspirativnější verše z Bible.",

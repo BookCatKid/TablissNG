@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "개발자들의 변명",
   "plugins.quotes.dwylQuotes": "dwyl 명언",
   "plugins.quotes.hourlyQuotes": "매시간 바뀌는 명언",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "무작위 명언",
   "plugins.quotes.randomBibleVerse": "무작위 성경 구절",
   "plugins.quotes.randomBibleVerseDescription": "성경에서 영감을 주는 구절을 표시합니다.",

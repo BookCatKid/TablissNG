@@ -170,7 +170,8 @@ const Widget: FC<WidgetProps> = ({
     free: "center center",
   };
 
-  const styles: CSSProperties = {
+  const styles: CSSProperties & { "--widget-scale": number } = {
+    "--widget-scale": scale > 0 ? scale : 1,
     position: position === "free" ? "absolute" : "relative",
     color: useAccentColor ? accent : colour,
     fontFamily: parsedFont.family || fontFamily,

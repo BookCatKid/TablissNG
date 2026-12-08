@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "Отмазки разработчиков",
   "plugins.quotes.dwylQuotes": "Цитаты из 'dwyl'",
   "plugins.quotes.hourlyQuotes": "Цитаты каждый час",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "Случайная цитата Quotable",
   "plugins.quotes.randomBibleVerse": "Случайная цитата из Библии",
   "plugins.quotes.randomBibleVerseDescription": "Лучшие вдохновляющие цитаты из Библии.",

@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "toki jaki pi jan pali",
   "plugins.quotes.dwylQuotes": "toki tan lipu 'DWYL'",
   "plugins.quotes.hourlyQuotes": "toki jan pi tenpo suli ni",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "toki jan ni li ken kama toki jan",
   "plugins.quotes.randomBibleVerse": "toki tan lipu sewi BIBLE.",
   "plugins.quotes.randomBibleVerseDescription": "toki nanpa wan tan lipu sewi BIBLE.",

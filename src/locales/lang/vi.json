@@ -384,6 +384,7 @@
   "plugins.quotes.developerExcuses": "Lời biện minh của lập trình viên",
   "plugins.quotes.dwylQuotes": "Trích dẫn từ 'dwyl'",
   "plugins.quotes.hourlyQuotes": "Trích dẫn theo giờ",
+  "plugins.quotes.maxWidth": "Maximum line width (characters)",
   "plugins.quotes.quotableQuote": "Trích dẫn ngẫu nhiên",
   "plugins.quotes.randomBibleVerse": "Câu Kinh Thánh ngẫu nhiên",
   "plugins.quotes.randomBibleVerseDescription": "Các câu truyền cảm hứng hàng đầu từ Kinh Thánh.",
