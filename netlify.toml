@@ -1,0 +1,8 @@
+# TablissNG is published to GitHub Pages. Netlify only hosts PR previews.
+[build]
+command = "pnpm run build:web"
+publish = "dist/web"
+ignore = 'test "$CONTEXT" != "deploy-preview"'
+
+[build.environment]
+NODE_VERSION = "24"
