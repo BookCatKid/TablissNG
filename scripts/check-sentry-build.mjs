@@ -17,6 +17,24 @@ if (!dsn?.trim()) {
   process.exit(0);
 }
 
+let parsed;
+try {
+  parsed = new URL(dsn);
+} catch {
+  // Report configuration errors without exposing the supplied value.
+}
+if (
+  !parsed ||
+  !["http:", "https:"].includes(parsed.protocol) ||
+  !parsed.username ||
+  !/^\d+$/.test(parsed.pathname.split("/").at(-1)) ||
+  parsed.search ||
+  parsed.hash ||
+  dsn !== dsn.trim()
+) {
+  throw new Error("SENTRY_DSN must be a valid Sentry project DSN");
+}
+
 const directory = join("dist", target);
 const embedded = globSync("**/*.js", { cwd: directory }).some((file) =>
   readFileSync(join(directory, file), "utf8").includes(dsn),

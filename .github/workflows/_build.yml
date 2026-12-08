@@ -50,8 +50,17 @@ jobs:
           TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
 
+      # Keep validation available when publishing a ref predating this script.
+      - name: Check out Sentry build validation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .sentry-build-check
+          sparse-checkout: scripts/check-sentry-build.mjs
+          sparse-checkout-cone-mode: false
+
       - name: Verify Sentry configuration in built JavaScript
-        run: node scripts/check-sentry-build.mjs "${{ matrix.build_target }}"
+        run: node .sentry-build-check/scripts/check-sentry-build.mjs "${{ matrix.build_target }}"
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           REQUIRE_SENTRY_DSN: ${{ inputs.require_sentry_dsn }}

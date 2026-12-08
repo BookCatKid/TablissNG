@@ -8,6 +8,8 @@ jobs:
 
   build:
     uses: ./.github/workflows/_build.yml
+    with:
+      require_sentry_dsn: ${{ github.ref == 'refs/heads/main' }}
     secrets: inherit
 
   deploy:
