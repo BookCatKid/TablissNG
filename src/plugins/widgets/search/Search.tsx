@@ -189,7 +189,11 @@ const Search: FC<Props> = ({ data = defaultData }) => {
       return;
     }
 
-    if (data.searchEngine === "default" && BUILD_TARGET !== "web") {
+    if (
+      data.searchEngine === "default" &&
+      BUILD_TARGET !== "web" &&
+      typeof browser.search?.query === "function"
+    ) {
       browser.search.query({
         text: query,
         disposition: data.openInNewTab ? "NEW_TAB" : "CURRENT_TAB",
