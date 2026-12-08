@@ -550,7 +550,9 @@ test.describe("Quick Links widget", () => {
 
     await closeSettings(page);
     await page.keyboard.press("x");
-    await expect(page).toHaveURL(`${origin}/?shortcut=custom`);
+    await page.waitForURL(`${origin}/?shortcut=custom`, {
+      waitUntil: "load",
+    });
     await expect(page.locator(".Links .Link")).toHaveCount(2);
 
     await page.keyboard.press("1");

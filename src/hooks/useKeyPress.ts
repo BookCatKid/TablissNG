@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 function isInputEvent(event: KeyboardEvent) {
   const target = event.target;
@@ -16,7 +16,8 @@ export function useKeyPress(
   detectKeys: string[],
   ignoreInputEvents = true,
 ) {
-  useEffect(() => {
+  // Register shortcuts before the painted dashboard can receive input.
+  useLayoutEffect(() => {
     if (!callback) return;
 
     const handler = (event: KeyboardEvent) => {

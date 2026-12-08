@@ -29,6 +29,11 @@ type WorkboxEntry = { id: string; url: string; timestamp: number };
 
 /** Wait until the Workbox service worker controls the page. */
 async function waitForServiceWorker(page: Page): Promise<void> {
+  // A cold extension worker can take longer than the assertion timeout to
+  // activate on CI. Wait for activation before checking that it claimed us.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   await expect
     .poll(() =>
       page.evaluate(() => navigator.serviceWorker.controller !== null),
@@ -89,9 +94,16 @@ async function ageCacheEntry(page: Page): Promise<void> {
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
-          const store = db
-            .transaction("cache-entries", "readwrite")
-            .objectStore("cache-entries");
+          const transaction = db.transaction("cache-entries", "readwrite");
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => {
+            db.close();
+            reject(transaction.error);
+          };
+          const store = transaction.objectStore("cache-entries");
           const all = store.getAll();
           all.onerror = () => reject(all.error);
           all.onsuccess = () => {
@@ -102,8 +114,6 @@ async function ageCacheEntry(page: Page): Promise<void> {
                 timestamp: Date.now() - ageSeconds * 1000,
               });
             }
-            db.close();
-            resolve();
           };
         };
       });
