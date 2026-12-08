@@ -119,7 +119,13 @@ test("beforeSend strips personal data and honours opt-out", async () => {
   await tick();
 
   const beforeSend = sentry.options!.beforeSend as (event: any) => any;
+  const debugMeta = {
+    images: [
+      { type: "sourcemap", code_file: "main.js", debug_id: "build-debug-id" },
+    ],
+  };
   const scrubbed = beforeSend({
+    debug_meta: debugMeta,
     user: { ip_address: "1.2.3.4" },
     request: { url: "https://example.com/?secret=1", headers: {} },
     breadcrumbs: [{ message: "clicked" }],
@@ -132,6 +138,7 @@ test("beforeSend strips personal data and honours opt-out", async () => {
     },
   });
 
+  expect(scrubbed.debug_meta).toEqual(debugMeta);
   expect(scrubbed.user).toBeUndefined();
   expect(scrubbed.request).toBeUndefined();
   expect(scrubbed.breadcrumbs).toBeUndefined();

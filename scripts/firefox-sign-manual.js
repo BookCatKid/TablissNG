@@ -50,7 +50,7 @@ async function run() {
     console.log(`Version: ${version}`);
 
     console.log("Building and signing...");
-    execSync("pnpm run build:firefox", { stdio: "inherit" });
+    execSync("pnpm run sentry:sourcemaps firefox", { stdio: "inherit" });
 
     // Honestly no idea if this even works
     const manifestPath = "./dist/firefox/manifest.json";

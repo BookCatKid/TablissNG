@@ -12,6 +12,7 @@ jobs:
     with:
       artifact_suffix: "-nightly"
       require_secrets: true
+      upload_sourcemaps: true
     secrets: inherit
 
   release:
