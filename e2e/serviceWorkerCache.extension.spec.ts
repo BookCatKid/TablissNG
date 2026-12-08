@@ -89,9 +89,16 @@ async function ageCacheEntry(page: Page): Promise<void> {
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
-          const store = db
-            .transaction("cache-entries", "readwrite")
-            .objectStore("cache-entries");
+          const transaction = db.transaction("cache-entries", "readwrite");
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => {
+            db.close();
+            reject(transaction.error);
+          };
+          const store = transaction.objectStore("cache-entries");
           const all = store.getAll();
           all.onerror = () => reject(all.error);
           all.onsuccess = () => {
@@ -102,8 +109,6 @@ async function ageCacheEntry(page: Page): Promise<void> {
                 timestamp: Date.now() - ageSeconds * 1000,
               });
             }
-            db.close();
-            resolve();
           };
         };
       });

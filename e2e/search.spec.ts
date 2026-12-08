@@ -114,3 +114,27 @@ test("opens clicked and keyboard-selected suggestions in new tabs", async ({
     await result.close();
   }
 });
+
+test("opens direct URLs without turning them into searches or losing the current tab", async ({
+  page,
+  context,
+}) => {
+  await page.getByLabel("Open search results in a new tab").check();
+  await closeSettings(page);
+  const dashboardUrl = page.url();
+  const input = page.locator('.Search input[type="text"]');
+  for (const url of [
+    "https://search.example/direct?x=1&y=2#section",
+    "https://search.example/second",
+  ]) {
+    await input.fill(url);
+    const opened = context.waitForEvent("page");
+    await input.press("Enter");
+    const result = await opened;
+    await expect(result).toHaveURL(url);
+    await expect(page).toHaveURL(dashboardUrl);
+    expect(await result.evaluate(() => window.opener)).toBeNull();
+    expect(await result.evaluate(() => document.referrer)).toBe("");
+    await result.close();
+  }
+});

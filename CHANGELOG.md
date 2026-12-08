@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Added
+
+- Add a Search widget option to open results and suggestions in a new tab (#204).
+
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
 A quick follow-up release adding privacy-preserving, opt-out Sentry crash reporting and a privacy policy, fixing two Trello widget bugs, and expiring stale cached API responses.
