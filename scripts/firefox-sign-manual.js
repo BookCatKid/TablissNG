@@ -18,6 +18,9 @@ async function run() {
     if (!process.env.GITHUB_TOKEN) missing.push("GITHUB_TOKEN");
     if (!process.env.WEB_EXT_API_KEY) missing.push("WEB_EXT_API_KEY");
     if (!process.env.WEB_EXT_API_SECRET) missing.push("WEB_EXT_API_SECRET");
+    if (!process.env.GIPHY_API_KEY) missing.push("GIPHY_API_KEY");
+    if (!process.env.UNSPLASH_API_KEY) missing.push("UNSPLASH_API_KEY");
+    if (!process.env.TRELLO_API_KEY) missing.push("TRELLO_API_KEY");
     if (!process.env.SENTRY_DSN?.trim()) missing.push("SENTRY_DSN");
 
     if (missing.length > 0) {

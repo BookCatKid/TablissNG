@@ -11,7 +11,7 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       artifact_suffix: "-nightly"
-      require_sentry_dsn: true
+      require_secrets: true
     secrets: inherit
 
   release:
