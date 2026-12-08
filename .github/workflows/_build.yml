@@ -44,7 +44,7 @@ jobs:
         if: inputs.require_secrets
         run: |
           for secret in GIPHY_API_KEY UNSPLASH_API_KEY TRELLO_API_KEY SENTRY_DSN; do
-            if [ -z "${!secret}" ]; then
+            if [[ "${!secret}" =~ ^[[:space:]]*$ ]]; then
               echo "::error::Missing required build secret: $secret"
               exit 1
             fi
