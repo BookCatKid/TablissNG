@@ -311,5 +311,49 @@ test.describe("NBA Scores widget", () => {
       await page.waitForTimeout(500);
       expect(served.count).toBe(before);
     });
+
+    /** Pretend the tab was switched away from (or back to). */
+    async function setTabHidden(page: Page, hidden: boolean) {
+      await page.evaluate((hidden) => {
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => (hidden ? "hidden" : "visible"),
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    }
+
+    test("pauses refreshing while the tab is hidden", async ({ page }) => {
+      await page.clock.install();
+      const served = await serveScoreboard(page, scoreboard);
+      await addNbaWidget(page);
+      await expect(page.locator(".nba-game")).toHaveCount(7);
+
+      await setTabHidden(page, true);
+      await page.clock.fastForward(60_001);
+      await page.waitForTimeout(500);
+      expect(served.count).toBe(1);
+    });
+
+    test("refreshes once when a hidden tab is shown again", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      const later = structuredClone(scoreboard);
+      // Game 2 is OKC (home, 78) v LAL, in progress.
+      later.events[1].competitions[0].competitors[0].score = "80";
+      const served = await serveScoreboard(page, scoreboard, later);
+      await addNbaWidget(page);
+      await expect(game(page, "OKC - LAL")).toContainText("78");
+
+      await setTabHidden(page, true);
+      await page.clock.fastForward(60_001);
+      await page.waitForTimeout(500);
+      await expect(game(page, "OKC - LAL")).toContainText("78");
+      await setTabHidden(page, false);
+
+      await expect(game(page, "OKC - LAL")).toContainText("80");
+      expect(served.count).toBe(2);
+    });
   });
 });

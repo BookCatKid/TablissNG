@@ -10,6 +10,7 @@ import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod, PeriodLabel } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, GamePhase, Props, Team } from "./types";
+import { usePageVisible } from "./usePageVisible";
 import { getView, isInProgress } from "./view";
 
 const PHASES_WITH_SCORE: GamePhase[] = [
@@ -105,6 +106,9 @@ const Nba: FC<Props> = ({
   const view = getView(cache, data, failedAt !== null);
   // Refresh faster while a game the widget shows is being played.
   const live = view.kind === "games" && view.games.some(isInProgress);
+  // Do not refresh in a tab nobody is looking at; once it is shown again, the
+  // overdue refresh runs straight away.
+  const visible = usePageVisible();
 
   useCachedEffect(
     () => {
@@ -115,7 +119,7 @@ const Nba: FC<Props> = ({
         })
         .catch(() => setFailedAt(Date.now()));
     },
-    getExpiry(cache, failedAt, live),
+    visible ? getExpiry(cache, failedAt, live) : Infinity,
     [],
   );
 
