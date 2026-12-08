@@ -160,6 +160,33 @@ export const importStore = (dump: any): void => {
     // Unknown version
     throw new TypeError("Unknown settings version");
   }
+  // Uploaded files stay local. Reuse their identity when an imported media
+  // background has no local cache, including when media is currently inactive.
+  const currentBackground = DB.get(db, "background");
+  const mediaIdKey = "background/id/background/image";
+  const localMediaId =
+    currentBackground?.key === "background/image"
+      ? currentBackground.id
+      : DB.get(db, mediaIdKey as any);
+  const importedMediaId =
+    dump.background?.key === "background/image"
+      ? dump.background.id
+      : dump[mediaIdKey];
+  if (
+    typeof localMediaId === "string" &&
+    DB.get(cache, localMediaId) &&
+    (typeof importedMediaId !== "string" ||
+      DB.get(cache, importedMediaId) === undefined)
+  ) {
+    dump[mediaIdKey] = localMediaId;
+    if (typeof importedMediaId === "string") {
+      dump[`data/${localMediaId}`] = dump[`data/${importedMediaId}`];
+      delete dump[`data/${importedMediaId}`];
+    }
+    if (dump.background?.key === "background/image") {
+      dump.background = { ...dump.background, id: localMediaId };
+    }
+  }
   clear(db);
   // @ts-ignore
   Object.entries(dump).forEach(([key, val]) => DB.put(db, key, val));

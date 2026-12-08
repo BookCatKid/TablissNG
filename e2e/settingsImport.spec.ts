@@ -122,6 +122,26 @@ test("rejects invalid imports and migrates legacy settings without changing loca
     expect(await uploadedFiles(page)).toEqual(expectedFiles);
   }
 
+  // Settings from another installation have a different media ID. Keep the
+  // local collection reachable without duplicating its stored files.
+  const foreign = {
+    ...original,
+    background: { ...original.background, id: "foreign-media" },
+  };
+  foreign["data/foreign-media"] = { paused: true, timeout: 600 };
+  delete foreign[`data/${original.background.id}`];
+  await importSettings(page, JSON.stringify(foreign));
+  await page.reload();
+  await openSettings(page);
+  await expect(page.locator(".media-count")).toContainText("2 media uploaded");
+  const imported = await exportSettings(page);
+  expect(imported.background.id).toBe(original.background.id);
+  expect(imported[`data/${original.background.id}`]).toEqual({
+    paused: true,
+    timeout: 600,
+  });
+  expect(await uploadedFiles(page)).toEqual(expectedFiles);
+
   page.once("dialog", (dialog) => dialog.accept());
   await page
     .locator(".Settings a")

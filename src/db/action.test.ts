@@ -1,5 +1,5 @@
 import { DB } from "../lib";
-import { exportStore, importStore, resetStore } from "./action";
+import { exportStore, importStore, resetStore, setBackground } from "./action";
 import { cache, db } from "./state";
 
 rstest.mock("./state", () => ({
@@ -118,4 +118,57 @@ test("reset removes local uploads and restores settings defaults", () => {
   expect(DB.get(db, "background")).toBeUndefined();
   expect(DB.get(db, "accent")).toBe("#3498db");
   expect(Array.from(DB.prefix(cache, ""))).toEqual([]);
+});
+
+test.each([false, true])(
+  "keeps uploads accessible when imported media has another ID (inactive: %s)",
+  (inactive) => {
+    if (inactive) setBackground("background/colour");
+    const importedBackground = Object.freeze({
+      ...background,
+      id: "foreign-media",
+    });
+    const imported = Object.freeze({
+      version: 3,
+      background: importedBackground,
+      "data/foreign-media": { paused: false, timeout: 600 },
+    });
+    importStore(imported);
+    expect(DB.get(db, "background")).toEqual(background);
+    expect(DB.get(db, "data/uploaded-background")).toEqual({
+      paused: false,
+      timeout: 600,
+    });
+    expect(DB.get(db, "data/foreign-media")).toBeUndefined();
+    expect(DB.get(cache, background.id)).toBe(media);
+    expect(DB.get(cache, "foreign-media")).toBeUndefined();
+    expect(imported.background.id).toBe("foreign-media");
+    setBackground("background/colour");
+    setBackground("background/image");
+    expect(DB.get(db, "background").id).toBe(background.id);
+  },
+);
+
+test("keeps local media reachable when importing a non-media background", () => {
+  importStore({
+    version: 3,
+    background: {
+      ...background,
+      key: "background/colour",
+      id: "foreign-colour",
+    },
+  });
+  expect(DB.get(db, "background").id).toBe("foreign-colour");
+  setBackground("background/image");
+  expect(DB.get(db, "background").id).toBe(background.id);
+  expect(DB.get(cache, background.id)).toBe(media);
+});
+
+test("honors an imported media ID that already has its own local collection", () => {
+  const otherMedia = { ...media, items: [] };
+  DB.put(cache, "other-media", otherMedia);
+  importStore({ version: 3, background: { ...background, id: "other-media" } });
+  expect(DB.get(db, "background").id).toBe("other-media");
+  expect(DB.get(cache, "other-media")).toBe(otherMedia);
+  expect(DB.get(cache, background.id)).toBe(media);
 });
