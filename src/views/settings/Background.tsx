@@ -3,7 +3,9 @@ import { useMemo } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { setBackground } from "../../db/action";
+import { MEDIA_CACHE_KEY } from "../../db/mediaCache";
 import { BackgroundDisplay, BackgroundPosition, db } from "../../db/state";
+import { useMediaCacheId } from "../../hooks/useMediaCacheId";
 import { useKey } from "../../lib/db/react";
 import { sectionMessages } from "../../locales/messages";
 import { backgroundConfigs, getConfig } from "../../plugins";
@@ -13,6 +15,7 @@ import ToggleSection from "../shared/ToggleSection";
 const Background: FC = () => {
   const [data, setData] = useKey(db, "background");
   const intl = useIntl();
+  const mediaCacheId = useMediaCacheId();
   const plugin = getConfig(data.key);
 
   const sortedBackgroundConfigs = useMemo(() => {
@@ -61,6 +64,7 @@ const Background: FC = () => {
             <div className="settings">
               <Plugin
                 id={data.id}
+                cacheId={data.key === MEDIA_CACHE_KEY ? mediaCacheId : data.id}
                 component={plugin.settingsComponent}
                 defaultData={plugin.defaultData}
               />

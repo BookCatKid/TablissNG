@@ -131,12 +131,33 @@ test("rejects invalid imports and migrates legacy settings without changing loca
   foreign["data/foreign-media"] = { paused: true, timeout: 600 };
   delete foreign[`data/${original.background.id}`];
   await importSettings(page, JSON.stringify(foreign));
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+          const request = indexedDB.open("tabliss/config", 1);
+          request.onsuccess = () => resolve(request.result);
+        });
+        try {
+          return await new Promise<unknown>((resolve) => {
+            const request = db
+              .transaction("changes")
+              .objectStore("changes")
+              .get("data/foreign-media");
+            request.onsuccess = () => resolve(request.result);
+          });
+        } finally {
+          db.close();
+        }
+      }),
+    )
+    .toEqual({ paused: true, timeout: 600 });
   await page.reload();
   await openSettings(page);
   await expect(page.locator(".media-count")).toContainText("2 media uploaded");
   const imported = await exportSettings(page);
-  expect(imported.background.id).toBe(original.background.id);
-  expect(imported[`data/${original.background.id}`]).toEqual({
+  expect(imported.background.id).toBe("foreign-media");
+  expect(imported["data/foreign-media"]).toEqual({
     paused: true,
     timeout: 600,
   });

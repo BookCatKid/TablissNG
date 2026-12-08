@@ -1,5 +1,11 @@
 import { DB } from "../lib";
 import { importStore } from "./action";
+import {
+  getMediaCacheId,
+  MEDIA_CACHE_ID_KEY,
+  MEDIA_CACHE_KEY,
+  migrateMediaCache,
+} from "./mediaCache";
 import { cache, db } from "./state";
 
 /** Migrate extension data */
@@ -55,6 +61,7 @@ const migrateCache = (): void => {
       for (const id of used) {
         if (id in data) DB.put(cache, id, data[id]);
       }
+      migrateMediaCache();
       // For unexplained reasons this needs to be in a timeout
       setTimeout(() => {
         open.result.close();
@@ -66,7 +73,11 @@ const migrateCache = (): void => {
 
 /** Find all used plugin IDs in the database */
 const findUsedIds = (): Set<string> => {
-  const used = new Set<string>();
+  const used = new Set<string>([
+    MEDIA_CACHE_KEY,
+    MEDIA_CACHE_ID_KEY,
+    getMediaCacheId(),
+  ]);
   used.add(DB.get(db, "background").id);
   for (const [, val] of DB.prefix(db, "widget/")) {
     if (val !== null) used.add(val.id);

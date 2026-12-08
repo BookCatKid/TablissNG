@@ -3,6 +3,7 @@ import { defineMessages, useIntl } from "react-intl";
 
 import { usePushError } from "../api";
 import { UiContext } from "../contexts/ui";
+import { migrateMediaCache } from "../db/mediaCache";
 import { migrate } from "../db/migrate";
 import { cacheStorage, db, dbStorage } from "../db/state";
 import { useFavicon, useSystemTheme } from "../hooks";
@@ -135,6 +136,7 @@ const Root: FC = () => {
 
     // Storage is ready
     subscriptions.then(() => {
+      migrateMediaCache();
       setReady(true);
       migrate();
     });
