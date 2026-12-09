@@ -3,6 +3,17 @@
   overflow: hidden
   &:hover
       overflow-y: auto
+  // Fade whichever edge has more games past it (set by useOverflowEdges).
+  --fade-top: 0em
+  --fade-bottom: 0em
+  &.fade-top, &.fade-bottom
+    $mask: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent)
+    -webkit-mask-image: $mask
+    mask-image: $mask
+  &.fade-top
+    --fade-top: 3em
+  &.fade-bottom
+    --fade-bottom: 3em
   .nba-game
     display: grid
     grid-template-columns: 25% 50% 25%
