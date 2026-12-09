@@ -113,15 +113,27 @@ const Nba: FC<Props> = ({
   // reads as more to scroll to rather than a stray label.
   const listRef = useRef<HTMLDivElement>(null);
   const edges = useOverflowEdges(listRef);
+  // One refresh at a time. A second one, started when a settings change moves
+  // the next refresh earlier, could finish first and then be overwritten by
+  // the older one. The refresh in progress sets the next time anyway.
+  const refreshingRef = useRef(false);
 
   useCachedEffect(
     () => {
+      if (refreshingRef.current) return;
+      refreshingRef.current = true;
       getCurrentGames(loader)
         .then((next) => {
           setCache(next);
           setFailedAt(null);
         })
-        .catch(() => setFailedAt(Date.now()));
+        .catch((error: unknown) => {
+          console.warn("Couldn't load NBA scores:", error);
+          setFailedAt(Date.now());
+        })
+        .finally(() => {
+          refreshingRef.current = false;
+        });
     },
     visible ? getExpiry(cache, failedAt, live) : Infinity,
     [],

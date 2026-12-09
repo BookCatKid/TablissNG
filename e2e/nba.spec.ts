@@ -11,6 +11,7 @@ import {
   addWidget,
   closeSettings,
   expandWidgetSettings,
+  openSettings,
   widgetSettingsFieldset,
 } from "./helpers";
 
@@ -158,6 +159,23 @@ test.describe("NBA Scores widget", () => {
     await page.clock.fastForward(60_001);
     await expect(page.locator(".nba-game")).toHaveCount(7);
   });
+
+  test("gives up on a request that gets no answer", async ({ page }) => {
+    await page.clock.install();
+    let requested = 0;
+    // Never answer, so only the widget's own time limit can end the request.
+    await page.route(SCOREBOARD_API, () => {
+      requested += 1;
+    });
+    await addNbaWidget(page);
+    await expect.poll(() => requested).toBe(1);
+
+    await page.clock.fastForward(10_001);
+    await expect(page.locator(".nba-container")).toHaveText(
+      "Couldn't load NBA scores",
+    );
+  });
+
   test.describe("filters", () => {
     test.beforeEach(async ({ page }) => {
       await page.route(SCOREBOARD_API, (route) =>
@@ -366,6 +384,47 @@ test.describe("NBA Scores widget", () => {
       await page.clock.fastForward(15_001);
       await page.waitForTimeout(500);
       expect(served.count).toBe(before);
+    });
+
+    test("does not start a second refresh while one is loading", async ({
+      page,
+    }) => {
+      await page.clock.install();
+      const later = structuredClone(scoreboard);
+      // Game 2 is OKC (home, 78) v LAL, in progress.
+      later.events[1].competitions[0].competitors[0].score = "80";
+      let hold = false;
+      const held: Route[] = [];
+      const served = { count: 0 };
+      await page.route(SCOREBOARD_API, (route) => {
+        served.count += 1;
+        if (hold) held.push(route);
+        else return fulfillJson(route, scoreboard);
+      });
+      // Boston's game is final, so the widget checks once a minute.
+      await addFilteredNbaWidget(page, { teams: ["Boston Celtics"] });
+      await expect(page.locator(".nba-game")).toHaveCount(1);
+      const before = served.count;
+
+      hold = true;
+      await page.clock.fastForward(60_001);
+      await expect.poll(() => held.length).toBe(1);
+
+      // Showing every game puts live ones on screen, which moves the next
+      // refresh to 15 seconds after the last one: already past.
+      await openSettings(page);
+      await expandWidgetSettings(page, "NBA Scores");
+      const settings = widgetSettingsFieldset(page, "NBA Scores");
+      await settings.getByText("Open Team Filter").click();
+      await settings.getByLabel("Boston Celtics").uncheck();
+      await closeSettings(page);
+      await expect(page.locator(".nba-game")).toHaveCount(7);
+      await page.waitForTimeout(500);
+      expect(served.count).toBe(before + 1);
+
+      // The refresh that was loading still lands.
+      await fulfillJson(held[0], later);
+      await expect(game(page, "OKC - LAL")).toContainText("80");
     });
 
     /** Pretend the tab was switched away from (or back to). */

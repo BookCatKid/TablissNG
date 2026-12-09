@@ -13,6 +13,9 @@ const EXPIRE_IN = 1 * MINUTES;
 // ESPN caches the scoreboard for only a few seconds, so live scores can be
 // fetched often without asking for data that has not changed yet.
 const LIVE_EXPIRE_IN = 15 * SECONDS;
+// A request that never answers would hold back every later refresh, so give
+// up on it in time to show the failure and retry.
+const TIMEOUT = 10 * SECONDS;
 
 type EspnCompetitor = {
   homeAway?: string;
@@ -117,14 +120,17 @@ export function parseScoreboard(json: unknown): Game[] {
 
 export async function getCurrentGames(loader: API["loader"]): Promise<Cache> {
   loader.push();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT);
   try {
-    const res = await fetch(SCOREBOARD_URL);
+    const res = await fetch(SCOREBOARD_URL, { signal: controller.signal });
     if (!res.ok) {
       throw new Error(`ESPN scoreboard request failed: ${res.status}`);
     }
     const games = parseScoreboard(await res.json());
     return { version: CACHE_VERSION, timestamp: Date.now(), games };
   } finally {
+    clearTimeout(timeout);
     loader.pop();
   }
 }
