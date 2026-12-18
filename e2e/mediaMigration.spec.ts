@@ -239,12 +239,72 @@ test("a blocked legacy upgrade shows a recoverable error and preserves uploads f
     .poll(() => oldTab.evaluate(() => Reflect.get(window, "upgradeRequested")))
     .toBe(true);
   await expect(
-    page.getByText("Couldn't load settings", { exact: true }),
+    page.getByText("Couldn’t restore all data", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".Dashboard")).toHaveCount(0);
+  await page.locator(".Modal-container").click({ position: { x: 3, y: 3 } });
+  await expect(page.locator(".Modal-container")).toHaveCount(0);
+  await expect(page.locator(".Dashboard")).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("tabliss/data/persist:data"),
+    ),
+  ).not.toBeNull();
   await oldTab.close();
   await page.reload();
   await expect(page.locator(".Dashboard .Image")).toBeVisible();
   await openSettings(page);
   await expect(page.locator(".media-count")).toContainText("1 media uploaded");
+});
+
+test("retains legacy settings until the replacement transaction commits", async ({
+  page,
+}) => {
+  await page.goto("/migration-fixture.html");
+  const key = "tabliss/data/persist:data";
+  const original = JSON.stringify({
+    version: 3,
+    background: { id: "legacy", key: "background/colour", display: {} },
+    accent: "#123456",
+  });
+  await page.evaluate(
+    ({ key, original }) => localStorage.setItem(key, original),
+    { key, original },
+  );
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("failed")) return;
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const tx = transaction.apply(this, args);
+      if (this.name === "tabliss/config" && tx.mode === "readwrite") {
+        if (sessionStorage.getItem("failed")) {
+          tx.addEventListener("complete", () =>
+            sessionStorage.setItem("saved", "1"),
+          );
+          return tx;
+        }
+        sessionStorage.setItem("failed", "1");
+        queueMicrotask(() => tx.abort());
+      }
+      return tx;
+    };
+  });
+  await page.goto("/");
+  await expect(
+    page.getByText("Couldn't save settings", { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
+    original,
+  );
+  await page.locator(".Modal-container").click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press("w");
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("saved")))
+    .toBe("1");
+  await page.reload();
+  await expect(page.locator(".Dashboard")).toBeVisible();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), key),
+  ).toBeNull();
+  await page.reload();
+  await expect(page.locator("body")).toHaveCSS("--accent-color", "#123456");
 });

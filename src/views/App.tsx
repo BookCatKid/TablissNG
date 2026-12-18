@@ -1,11 +1,11 @@
 import { type FC, useContext, useEffect, useState } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
-import { usePushError } from "../api";
 import { UiContext } from "../contexts/ui";
 import { migrateMediaCache } from "../db/mediaCache";
 import { migrate } from "../db/migrate";
 import { cacheStorage, db, dbStorage } from "../db/state";
+import { capture } from "../errorHandler";
 import { useFavicon, useSystemTheme } from "../hooks";
 import { Stream } from "../lib";
 import { useValue } from "../lib/db/react";
@@ -16,7 +16,7 @@ import StoreError from "./shared/StoreError";
 
 type SettingsStorageError = {
   error: Error;
-  operation: "load" | "save";
+  operation: "load" | "save" | "migration";
 };
 
 const messages = defineMessages({
@@ -26,16 +26,27 @@ const messages = defineMessages({
     defaultMessage: "New Tab",
   },
   saveSettingsError: {
-    id: "app.error.saveSettings",
-    defaultMessage:
-      "Cannot save your settings. You may have hit the maximum storage capacity.",
-    description: "Error message when settings cannot be saved",
+    id: "plugins.storageError.saveTitle",
+    defaultMessage: "Couldn't save settings",
+    description: "Title shown when settings storage cannot be written",
   },
   openSettingsError: {
     id: "app.error.openSettings",
     defaultMessage:
       "Cannot open settings storage. Your settings cannot be loaded or saved.",
     description: "Error message when settings storage cannot be opened",
+  },
+  partialSettings: {
+    id: "app.error.partialSettings",
+    defaultMessage:
+      "Some synced settings are missing or damaged. Reload after sync finishes before editing them.",
+    description: "Warning for incomplete sync data",
+  },
+  migrationWarning: {
+    id: "app.error.migration",
+    defaultMessage:
+      "Some settings or uploads could not be restored. Close older tabs and reload to try again.",
+    description: "Warning when migrating saved data fails",
   },
   saveCacheWarning: {
     id: "app.error.saveCache",
@@ -48,6 +59,14 @@ const messages = defineMessages({
     description: "Warning message when cache storage cannot be opened",
   },
 });
+
+// Locale changes and Strict Mode can resubscribe while migration is running.
+const storageReady = Promise.allSettled([dbStorage, cacheStorage]);
+let migration: Promise<void> | undefined;
+async function initializeStorage(incomplete: boolean) {
+  if (!incomplete && !(await migrate())) return;
+  await migrateMediaCache(!incomplete);
+}
 
 const Root: FC = () => {
   // Set page title
@@ -85,76 +104,76 @@ const Root: FC = () => {
 
   useFavicon();
 
-  const pushError = usePushError();
-
   useEffect(() => {
-    const handleError =
-      (
-        message: string,
-        showError: boolean,
-        operation?: SettingsStorageError["operation"],
-      ) =>
-      (error: Error) => {
-        pushError(error, message);
-        if (showError && operation) setStorageError({ error, operation });
-      };
+    const handleError = (
+      error: unknown,
+      message: string,
+      operation: SettingsStorageError["operation"],
+    ) => {
+      const exception =
+        error instanceof Error ? error : new Error(String(error));
+      capture(exception, message);
+      setStorageError({ error: exception, operation });
+    };
 
-    const subscriptions = Promise.all([
-      // Config database
-      dbStorage
-        .then(({ errors }) =>
-          Stream.subscribe(
-            errors,
+    let active = true;
+    const unsubscribers: Array<() => void> = [];
+    const subscribe = async () => {
+      const [config, cache] = await storageReady;
+      if (!active) return;
+      if (config.status === "fulfilled") {
+        unsubscribers.push(
+          Stream.subscribe(config.value.errors, (error) =>
             handleError(
+              error,
               intl.formatMessage(messages.saveSettingsError),
-              true,
               "save",
             ),
           ),
-        )
-        .catch(
-          handleError(
-            intl.formatMessage(messages.openSettingsError),
-            true,
-            "load",
-          ),
-        ),
-      // Cache database
-      cacheStorage
-        .then(({ errors }) =>
-          Stream.subscribe(
-            errors,
-            handleError(intl.formatMessage(messages.saveCacheWarning), false),
-          ),
-        )
-        .catch(
-          handleError(intl.formatMessage(messages.openCacheWarning), false),
-        ),
-    ]);
-
-    // Storage is ready
-    subscriptions
-      .then(async () => {
-        await migrate();
-        await migrateMediaCache();
-        setReady(true);
-      })
-      .catch(
+        );
+        if (config.value.incomplete) {
+          capture(
+            new Error("Incomplete or corrupt sync storage"),
+            intl.formatMessage(messages.partialSettings),
+          );
+        }
+      } else {
         handleError(
-          intl.formatMessage(messages.openCacheWarning),
-          true,
+          config.reason,
+          intl.formatMessage(messages.openSettingsError),
           "load",
-        ),
-      );
+        );
+      }
+      if (cache.status === "fulfilled") {
+        unsubscribers.push(
+          Stream.subscribe(cache.value.errors, (error) =>
+            capture(error, intl.formatMessage(messages.saveCacheWarning)),
+          ),
+        );
+      } else {
+        capture(cache.reason, intl.formatMessage(messages.openCacheWarning));
+      }
 
-    return () => {
-      // Remove error subscriptions
-      subscriptions.then(([dbSub, cacheSub]) => {
-        if (dbSub) dbSub();
-        if (cacheSub) cacheSub();
-      });
+      if (config.status === "fulfilled" && cache.status === "fulfilled") {
+        try {
+          await (migration ??= initializeStorage(!!config.value.incomplete));
+        } catch (error) {
+          if (active)
+            handleError(
+              error,
+              intl.formatMessage(messages.migrationWarning),
+              "migration",
+            );
+        }
+      }
+      if (active) setReady(true);
     };
-  }, [intl, pushError]);
+    void subscribe();
+    return () => {
+      active = false;
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, [intl]);
 
   const { errors, settings, toggleErrors } = useContext(UiContext);
 

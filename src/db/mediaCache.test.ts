@@ -86,3 +86,13 @@ test("uses the collection claimed by another tab despite different synced settin
   expect(getMediaCacheId()).toBe("first");
   expect(DB.get(db, "background").id).toBe("second");
 });
+
+test("incomplete sync selects only the configured local collection", async () => {
+  DB.put(db, "background", { id: "chosen", key: MEDIA_CACHE_KEY, display: {} });
+  DB.put(cache, "other", media);
+  await migrateMediaCache(false);
+  expect(getMediaCacheId()).toBe(MEDIA_CACHE_KEY);
+  DB.put(cache, "chosen", media);
+  await migrateMediaCache(false);
+  expect(getMediaCacheId()).toBe("chosen");
+});

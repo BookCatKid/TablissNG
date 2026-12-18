@@ -16,6 +16,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Keep the dashboard usable after a failed migration and preserve legacy settings until saving succeeds.
+
 - Retry failed settings writes without overwriting newer edits or replaying completed saves.
 
 - Preserve original error stacks in crash reports and redact URLs and credentials from exception messages.

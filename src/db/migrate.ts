@@ -7,38 +7,29 @@ import {
   MEDIA_CACHE_KEY,
 } from "./mediaCache";
 import { restoreLegacyCache } from "./mediaCacheStorage";
-import { cache, db } from "./state";
+import { cache, db, dbStorage } from "./state";
 
-/** Migrate extension data */
-const migrateExtension = async (): Promise<void> => {
-  const key = "persist:data";
-  const stored = await browser.storage.sync.get(key);
-  if (stored[key]) {
-    // Migrate if new database is empty
-    if (db.cache.size === 0) {
-      importStore(stored[key]);
-    }
-    await migrateCache();
-    clearDangling();
-    await browser.storage.sync.remove(key);
-  }
-};
+/** Keep the legacy copy until both settings and uploads are durable. */
+export async function migrate(): Promise<boolean> {
+  const web = BUILD_TARGET === "web";
+  const key = web ? "tabliss/data/persist:data" : "persist:data";
+  const data = web
+    ? localStorage.getItem(key)
+    : (await browser.storage.sync.get(key))[key];
+  if (!data) return true;
 
-/** Migrate web data */
-const migrateWeb = async (): Promise<void> => {
-  const key = "tabliss/data/persist:data";
-  const data = localStorage.getItem(key);
-  if (data) {
-    // Retry cache migration even if a previous attempt already saved config.
-    if (db.cache.size === 0) importStore(JSON.parse(data));
-    await migrateCache();
-    clearDangling();
-    localStorage.removeItem(key);
-  }
-};
+  const storage = await dbStorage;
+  if (db.cache.size === 0)
+    importStore(web && typeof data === "string" ? JSON.parse(data) : data);
+  if (!(await storage.flush({ migration: true }))) return false;
 
-/** Check and migrate data */
-export const migrate = BUILD_TARGET === "web" ? migrateWeb : migrateExtension;
+  await migrateCache();
+  clearDangling();
+  if (!(await storage.flush())) return false;
+  if (web) localStorage.removeItem(key);
+  else await browser.storage.sync.remove(key);
+  return true;
+}
 
 /** Migrate cache data */
 const migrateCache = async (): Promise<void> => {
