@@ -44,13 +44,8 @@ const messages = defineMessages({
   },
 });
 
-const Weather: FC<Props> = ({
-  cache,
-  data = defaultData,
-  loader,
-  setCache,
-  setData,
-}) => {
+const Weather: FC<Props> = (props) => {
+  const { cache, data = defaultData, setData } = props;
   const time = useTime("absolute");
   const intl = useIntl();
 
@@ -71,17 +66,16 @@ const Weather: FC<Props> = ({
     }
   }, [data.autoUpdate, data.latitude, data.longitude]);
 
-  // Cache weather data for 6 hours
+  const hasLocation = data.latitude != null && data.longitude != null;
   useCachedEffect(
-    () => {
-      getForecast(data, loader).then(setCache);
-    },
-    cache ? cache.timestamp + 6 * HOURS : 0,
+    props,
+    (signal) => getForecast(data, signal),
+    hasLocation ? 6 * HOURS : null,
     [data.latitude, data.longitude, data.units],
   );
 
   const conditions =
-    cache && cache.conditions
+    hasLocation && cache && cache.conditions
       ? findCurrent(cache.conditions, time.getTime())
       : null;
 

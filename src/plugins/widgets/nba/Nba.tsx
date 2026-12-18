@@ -1,12 +1,13 @@
 import "./Nba.sass";
 
-import { type FC, useLayoutEffect, useRef, useState } from "react";
+import { type FC, useLayoutEffect, useRef } from "react";
 import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
-import { useCachedEffect, usePageVisible } from "../../../hooks";
+import { useCachedEffect } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
-import { getCurrentGames, getExpiry } from "./api";
+import { MINUTES, SECONDS } from "../../../utils";
+import { getCurrentGames } from "./api";
 import { getPeriod } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, Props } from "./types";
@@ -48,11 +49,9 @@ const NbaGame: FC<{
   );
 };
 
-const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
+const Nba: FC<Props> = (props) => {
+  const { cache, data = defaultData } = props;
   const timeZone = useValue(db, "timeZone");
-  const [failedAt, setFailedAt] = useState<number | null>(null);
-  const visible = usePageVisible();
-  const refreshingRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -85,30 +84,14 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   );
   const live = games.some(isInProgress);
 
-  useCachedEffect(
-    () => {
-      // Changing filters can trigger a refresh while the previous request is pending.
-      if (refreshingRef.current) return;
-      refreshingRef.current = true;
-      getCurrentGames(loader)
-        .then((next) => {
-          setCache(next);
-          setFailedAt(null);
-        })
-        .catch((error: unknown) => {
-          console.warn("Couldn't load NBA scores:", error);
-          setFailedAt(Date.now());
-        })
-        .finally(() => {
-          refreshingRef.current = false;
-        });
-    },
-    visible ? getExpiry(cache, failedAt, live) : Infinity,
-    [],
+  const { error } = useCachedEffect(
+    props,
+    getCurrentGames,
+    live ? 15 * SECONDS : MINUTES,
   );
 
   let content;
-  if (failedAt !== null) {
+  if (error) {
     content = <FormattedMessage {...messages.loadFailed} />;
   } else if (games.length) {
     content = games.map((game) => (

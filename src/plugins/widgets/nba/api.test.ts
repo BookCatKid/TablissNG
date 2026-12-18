@@ -1,6 +1,5 @@
 import fixture from "../../../../e2e/fixtures/nba-scoreboard.json";
-import { MINUTES, SECONDS } from "../../../utils";
-import { getExpiry, parseScoreboard } from "./api";
+import { parseScoreboard } from "./api";
 
 describe("nba/api parseScoreboard", () => {
   const games = parseScoreboard(fixture);
@@ -111,39 +110,5 @@ describe("nba/api parseScoreboard", () => {
   it("throws when the response has no events array", () => {
     expect(() => parseScoreboard({})).toThrow();
     expect(() => parseScoreboard(null)).toThrow();
-  });
-});
-
-describe("nba/api getExpiry", () => {
-  it("fetches immediately with no cache and no failure", () => {
-    expect(getExpiry(undefined, null, false)).toBe(0);
-  });
-
-  it("refreshes a minute after the last fetch", () => {
-    expect(getExpiry({ timestamp: 1000, games: [] }, null, false)).toBe(
-      1000 + MINUTES,
-    );
-  });
-
-  it("refreshes 15 seconds after the last fetch while a game is in progress", () => {
-    expect(getExpiry({ timestamp: 1000, games: [] }, null, true)).toBe(
-      1000 + 15 * SECONDS,
-    );
-  });
-
-  it("retries a minute after a failure, even with no cache", () => {
-    expect(getExpiry(undefined, 5000, false)).toBe(5000 + MINUTES);
-  });
-
-  it("uses whichever happened last", () => {
-    expect(getExpiry({ timestamp: 1000, games: [] }, 5000, false)).toBe(
-      5000 + MINUTES,
-    );
-  });
-
-  it("waits a minute after a failure even while a game is in progress", () => {
-    expect(getExpiry({ timestamp: 1000, games: [] }, 5000, true)).toBe(
-      5000 + MINUTES,
-    );
   });
 });

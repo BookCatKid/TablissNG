@@ -6,12 +6,12 @@ import { useCachedEffect } from "../../../hooks";
 import { getQuote } from "./api";
 import { defaultData, Props } from "./types";
 
-const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
+const Quote: FC<Props> = (props) => {
+  const { cache, data = defaultData } = props;
   useCachedEffect(
-    () => {
-      getQuote(loader, data.category ?? "quotable").then(setCache);
-    },
-    cache ? cache.timestamp + data.timeout : 0,
+    props,
+    (signal) => getQuote(data.category, signal),
+    data.timeout,
     [data.category],
   );
 

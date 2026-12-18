@@ -30,7 +30,7 @@ const WeatherSettings: FC<Props> = ({ data = defaultData, setData }) => {
         />
       </label>
 
-      {data.latitude && data.longitude && (
+      {data.latitude != null && data.longitude != null && (
         <>
           <label>
             <FormattedMessage

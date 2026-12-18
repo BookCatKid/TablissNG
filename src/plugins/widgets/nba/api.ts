@@ -1,14 +1,8 @@
-import { MINUTES, SECONDS } from "../../../utils";
-import { API } from "../../types";
 import { Cache, Game, GamePhase, Team } from "./types";
 
 // ESPN’s scoreboard API is undocumented.
 export const SCOREBOARD_URL =
   "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
-
-const EXPIRE_IN = 1 * MINUTES;
-const LIVE_EXPIRE_IN = 15 * SECONDS;
-const TIMEOUT = 10 * SECONDS;
 
 type EspnCompetitor = {
   homeAway: "home" | "away";
@@ -112,30 +106,9 @@ export function parseScoreboard(json: unknown): Game[] {
   return games;
 }
 
-export async function getCurrentGames(loader: API["loader"]): Promise<Cache> {
-  loader.push();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT);
-  try {
-    const res = await fetch(SCOREBOARD_URL, { signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`ESPN scoreboard request failed: ${res.status}`);
-    }
-    const games = parseScoreboard(await res.json());
-    return { timestamp: Date.now(), games };
-  } finally {
-    clearTimeout(timeout);
-    loader.pop();
-  }
-}
-
-export function getExpiry(
-  cache: Cache | undefined,
-  failedAt: number | null,
-  live: boolean,
-): number {
-  if (!cache && failedAt === null) return 0;
-  const fetchedAt = cache?.timestamp ?? 0;
-  if (failedAt !== null && failedAt >= fetchedAt) return failedAt + EXPIRE_IN;
-  return fetchedAt + (live ? LIVE_EXPIRE_IN : EXPIRE_IN);
+export async function getCurrentGames(signal: AbortSignal): Promise<Cache> {
+  const res = await fetch(SCOREBOARD_URL, { signal });
+  if (!res.ok) throw new Error(`ESPN scoreboard request failed: ${res.status}`);
+  const games = parseScoreboard(await res.json());
+  return { timestamp: Date.now(), games };
 }

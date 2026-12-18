@@ -1,5 +1,3 @@
-import { SECONDS } from "../../../utils";
-import { API } from "../../types";
 import { getAsset, isFiat } from "./assets";
 import { Cache, CustomAsset, Pair, Rate } from "./types";
 
@@ -38,21 +36,27 @@ type CoingeckoResponse = Record<string, Record<string, number>>;
 async function fetchCoingeckoRates(
   ids: string[],
   vsCurrencies: string[],
+  signal: AbortSignal,
 ): Promise<CoingeckoResponse> {
   const url =
     `${COINGECKO_URL}?ids=${encodeURIComponent(ids.join(","))}` +
     `&vs_currencies=${encodeURIComponent(vsCurrencies.join(","))}` +
     `&include_24hr_change=true`;
 
-  const res = await fetch(url);
+  const res = await fetch(url, { signal });
   if (!res.ok) {
     throw new Error(`CoinGecko request failed: ${res.status}`);
   }
   return res.json();
 }
 
-async function fetchFiatRates(base: string): Promise<Record<string, number>> {
-  const res = await fetch(`${FIAT_RATES_URL}/${base.toUpperCase()}`);
+async function fetchFiatRates(
+  base: string,
+  signal: AbortSignal,
+): Promise<Record<string, number>> {
+  const res = await fetch(`${FIAT_RATES_URL}/${base.toUpperCase()}`, {
+    signal,
+  });
   if (!res.ok) {
     throw new Error(`Exchange rate request failed: ${res.status}`);
   }
@@ -94,68 +98,51 @@ export async function searchCoins(query: string): Promise<CustomAsset[]> {
   }));
 }
 
-export function getExpiry(
-  cache: Cache | undefined,
-  refreshInterval: number,
-): number {
-  if (!cache || refreshInterval === 0) {
-    return 0;
-  }
-  return cache.timestamp + refreshInterval * SECONDS;
-}
-
 export async function getRates(
   pairs: Pair[],
-  loader: API["loader"],
-): Promise<Record<string, Rate>> {
-  loader.push();
+  signal: AbortSignal,
+): Promise<Cache> {
+  const { coingeckoIds, coingeckoVsCurrencies, fiatBases } = planFetches(pairs);
 
-  try {
-    const { coingeckoIds, coingeckoVsCurrencies, fiatBases } =
-      planFetches(pairs);
-
-    const [coingeckoData, fiatEntries] = await Promise.all([
-      coingeckoIds.length > 0
-        ? fetchCoingeckoRates(coingeckoIds, coingeckoVsCurrencies)
-        : Promise.resolve<CoingeckoResponse>({}),
-      Promise.all(
-        fiatBases.map(
-          async (base) => [base, await fetchFiatRates(base)] as const,
-        ),
+  const [coingeckoData, fiatEntries] = await Promise.all([
+    coingeckoIds.length > 0
+      ? fetchCoingeckoRates(coingeckoIds, coingeckoVsCurrencies, signal)
+      : Promise.resolve<CoingeckoResponse>({}),
+    Promise.all(
+      fiatBases.map(
+        async (base) => [base, await fetchFiatRates(base, signal)] as const,
       ),
-    ]);
+    ),
+  ]);
 
-    const fiatRatesByBase = new Map(fiatEntries);
-    const rates: Record<string, Rate> = {};
+  const fiatRatesByBase = new Map(fiatEntries);
+  const rates: Record<string, Rate> = {};
 
-    for (const pair of pairs) {
-      const key = rateKey(pair.from, pair.to);
+  for (const pair of pairs) {
+    const key = rateKey(pair.from, pair.to);
 
-      if (isFiat(pair.from)) {
-        const value = fiatRatesByBase.get(pair.from)?.[pair.to.toUpperCase()];
-        if (value !== undefined) {
-          rates[key] = { value };
-        }
-        continue;
+    if (isFiat(pair.from)) {
+      const value = fiatRatesByBase.get(pair.from)?.[pair.to.toUpperCase()];
+      if (value !== undefined) {
+        rates[key] = { value };
       }
-
-      const entry = coingeckoData[pair.from];
-      const value = entry?.[pair.to];
-      if (value === undefined) {
-        continue;
-      }
-
-      const multiplier = getAsset(pair.from)?.unitMultiplier ?? 1;
-      const change = entry[`${pair.to}_24h_change`];
-
-      rates[key] = {
-        value: value * multiplier,
-        change24h: typeof change === "number" ? change : undefined,
-      };
+      continue;
     }
 
-    return rates;
-  } finally {
-    loader.pop();
+    const entry = coingeckoData[pair.from];
+    const value = entry?.[pair.to];
+    if (value === undefined) {
+      continue;
+    }
+
+    const multiplier = getAsset(pair.from)?.unitMultiplier ?? 1;
+    const change = entry[`${pair.to}_24h_change`];
+
+    rates[key] = {
+      value: value * multiplier,
+      change24h: typeof change === "number" ? change : undefined,
+    };
   }
+
+  return { rates, timestamp: Date.now() };
 }

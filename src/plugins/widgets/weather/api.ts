@@ -1,4 +1,3 @@
-import { API } from "../../types";
 import { Cache, Coordinates, Data } from "./types";
 
 type Config = Pick<Data, "latitude" | "longitude" | "units">;
@@ -6,13 +5,8 @@ type Config = Pick<Data, "latitude" | "longitude" | "units">;
 /** Get current forecast for a location */
 export async function getForecast(
   { latitude, longitude, units }: Config,
-  loader: API["loader"],
+  signal: AbortSignal,
 ): Promise<Cache> {
-  if (!latitude || !longitude) {
-    return;
-  }
-
-  loader.push();
   const url =
     "https://api.open-meteo.com/v1/forecast?" +
     `latitude=${latitude}&` +
@@ -22,33 +16,28 @@ export async function getForecast(
     "timeformat=unixtime&" +
     "timezone=auto&" +
     `temperature_unit=${units === "us" ? "fahrenheit" : "celsius"}`;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return;
-    const body = await res.json();
-    if (!body?.hourly?.time || !body?.daily?.time) return;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Forecast request failed: ${res.status}`);
+  const body = await res.json();
+  if (!body?.hourly?.time || !body?.daily?.time)
+    throw new Error("Invalid forecast response");
 
-    return {
-      timestamp: Date.now(),
-      conditions: body.hourly.time.map((time: number, i: number) => ({
-        timestamp: time * 1000,
-        temperature: body.hourly.temperature_2m[i],
-        apparentTemperature: body.hourly.apparent_temperature[i],
-        humidity: body.hourly.relativehumidity_2m[i],
-        weatherCode: body.hourly.weathercode[i],
-      })),
-      dailyConditions: body.daily.time.map((time: number, i: number) => ({
-        timestamp: time * 1000,
-        temperatureMax: body.daily.temperature_2m_max[i],
-        temperatureMin: body.daily.temperature_2m_min[i],
-        weatherCode: body.daily.weathercode[i],
-      })),
-    };
-  } catch {
-    return;
-  } finally {
-    loader.pop();
-  }
+  return {
+    timestamp: Date.now(),
+    conditions: body.hourly.time.map((time: number, i: number) => ({
+      timestamp: time * 1000,
+      temperature: body.hourly.temperature_2m[i],
+      apparentTemperature: body.hourly.apparent_temperature[i],
+      humidity: body.hourly.relativehumidity_2m[i],
+      weatherCode: body.hourly.weathercode[i],
+    })),
+    dailyConditions: body.daily.time.map((time: number, i: number) => ({
+      timestamp: time * 1000,
+      temperatureMax: body.daily.temperature_2m_max[i],
+      temperatureMin: body.daily.temperature_2m_min[i],
+      weatherCode: body.daily.weathercode[i],
+    })),
+  };
 }
 
 /** Request current location from the browser */

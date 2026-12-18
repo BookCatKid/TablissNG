@@ -1,84 +1,57 @@
-import { API } from "../../types";
 import { bibleVerses } from "./bibleVerses";
 import { Quote } from "./types";
 
-// Get developer excuse
-async function getDeveloperExcuse(): Promise<{ quote: string }> {
-  try {
-    const res = await fetch("https://api.tabliss.io/v1/developer-excuses");
-    const body = await res.json();
-
-    return {
-      quote: body.data,
-    };
-  } catch (err) {
-    return {
-      quote: "Unable to get a new developer excuse.",
-    };
-  }
+async function request(url: string, signal: AbortSignal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Quote request failed: ${res.status}`);
+  return res;
 }
 
-async function getRandomQuotableQuote(): Promise<{
-  quote: string;
-  author: string | undefined;
-}> {
-  try {
-    let res;
+async function getDeveloperExcuse(signal: AbortSignal) {
+  const res = await request(
+    "https://api.tabliss.io/v1/developer-excuses",
+    signal,
+  );
+  const body = await res.json();
+  return { quote: body.data };
+}
+
+async function getRandomQuotableQuote(signal: AbortSignal) {
+  for (const host of [
+    "http://api.quotable.io",
+    "https://api.quotable.io",
+    "https://quotable.vercel.app",
+  ]) {
     try {
-      res = await fetch("http://api.quotable.io/quotes/random?limit=1");
-    } catch (err) {
-      try {
-        res = await fetch("https://api.quotable.io/quotes/random?limit=1");
-      } catch (err2) {
-        res = await fetch("https://quotable.vercel.app/quotes/random?limit=1");
-      }
+      const res = await request(`${host}/quotes/random?limit=1`, signal);
+      const [quote] = await res.json();
+      return { quote: quote.content, author: quote.author };
+    } catch {
+      signal.throwIfAborted();
     }
-    const body = await res.json();
-    const quote = body[0];
-
-    return {
-      quote: quote.content,
-      author: quote.author,
-    };
-  } catch (err) {
-    return {
-      quote: "Unable to get quotable quote.",
-      author: undefined,
-    };
   }
+  throw new Error("Quotable unavailable");
 }
 
-async function getRandomDwylQuote(): Promise<{
-  quote: string;
-  author: string | undefined;
-}> {
-  try {
-    const res = await fetch(
-      "https://raw.githubusercontent.com/dwyl/quotes/refs/heads/main/quotes.json",
-    );
-    const body = await res.json();
-    const quote = body[Math.floor(Math.random() * body.length)];
-
-    return {
-      quote: quote.text,
-      author: quote.author,
-    };
-  } catch (err) {
-    return {
-      quote: "Unable to get dwyl quote.",
-      author: undefined,
-    };
-  }
+async function getRandomDwylQuote(signal: AbortSignal) {
+  const res = await request(
+    "https://raw.githubusercontent.com/dwyl/quotes/refs/heads/main/quotes.json",
+    signal,
+  );
+  const body = await res.json();
+  const quote = body[Math.floor(Math.random() * body.length)];
+  return { quote: quote.text, author: quote.author };
 }
 
-async function getRandomBibleVerse(): Promise<{
+async function getRandomBibleVerse(signal: AbortSignal): Promise<{
   quote: string;
   author: string | undefined;
 }> {
   try {
     // Try to fetch from remote source first
-    const res = await fetch(
+    const res = await request(
       "https://raw.githubusercontent.com/lquartararo/versescraper/refs/heads/main/bibleVerses.ts",
+      signal,
     );
     const text = await res.text();
 
@@ -95,7 +68,8 @@ async function getRandomBibleVerse(): Promise<{
       quote: verse.quote,
       author: verse.author,
     };
-  } catch (err) {
+  } catch {
+    signal.throwIfAborted();
     // Fall back to local verses if fetch fails
     const verse = bibleVerses[Math.floor(Math.random() * bibleVerses.length)];
     return {
@@ -105,108 +79,24 @@ async function getRandomBibleVerse(): Promise<{
   }
 }
 
-// Get quote of the day
-// async function getQuoteOfTheDay(category?: string) {
-//   const res = await fetch(
-//     "https://quotes.rest/qod.json" + (category ? `?category=${category}` : ""),
-//   );
-//   const body = await res.json();
-
-//   if (res.status === 429) {
-//     return {
-//       author: body.error.message.split(".")[1] + ".",
-//       quote: "Too many requests this hour.",
-//     };
-//   }
-
-//   if (
-//     body &&
-//     body.contents &&
-//     body.contents.quotes &&
-//     body.contents.quotes[0]
-//   ) {
-//     return {
-//       author: body.contents.quotes[0].author,
-//       quote: body.contents.quotes[0].quote,
-//     };
-//   }
-
-//   return {
-//     author: null,
-//     quote: null,
-//   };
-// }
-
-// Get bible verse of the day
-// async function getBibleVerse() {
-//   const res = await fetch("https://quotes.rest/bible/vod.json");
-
-//   const body = await res.json();
-
-//   if (res.status === 429) {
-//     return {
-//       author: body.error.message.split(".")[1] + ".",
-//       quote: "Too many requests this hour.",
-//     };
-//   }
-
-//   if (body && body.contents) {
-//     return {
-//       author:
-//         body.contents.book +
-//         " " +
-//         body.contents.chapter +
-//         ":" +
-//         body.contents.number,
-//       quote: body.contents.verse,
-//     };
-//   }
-
-//   return {
-//     author: null,
-//     quote: null,
-//   };
-// }
+const providers: Record<
+  string,
+  (signal: AbortSignal) => Promise<Omit<Quote, "timestamp">>
+> = {
+  developerexcuses: getDeveloperExcuse,
+  randomBible: getRandomBibleVerse,
+  dwyl: getRandomDwylQuote,
+  quotable: getRandomQuotableQuote,
+};
 
 export async function getQuote(
-  loader: API["loader"],
   category: string,
+  signal: AbortSignal,
 ): Promise<Quote> {
-  loader.push();
-
-  let data;
-  try {
-    const categoryHandlers: Record<
-      string,
-      () => Promise<{ quote: string; author?: string }>
-    > = {
-      developerexcuses: getDeveloperExcuse,
-      randomBible: getRandomBibleVerse,
-      dwyl: getRandomDwylQuote,
-      quotable: getRandomQuotableQuote,
-    };
-
-    const handler = categoryHandlers[category];
-
-    if (handler) {
-      data = await handler();
-    } else {
-      data = {
-        quote:
-          "Selected category is invalid, please create an issue on the <a href='https://github.com/bookcatkid/TablissNG/issues'>github repo</a>.",
-      };
-    }
-  } finally {
-    loader.pop();
-  }
-
-  const quote = cleanQuote(data.quote);
-
-  return {
-    ...data,
-    quote,
-    timestamp: Date.now(),
-  };
+  const provider = providers[category];
+  if (!provider) throw new Error("Unknown quote category");
+  const data = await provider(signal);
+  return { ...data, quote: cleanQuote(data.quote), timestamp: Date.now() };
 }
 
 function cleanQuote(quote: string) {
