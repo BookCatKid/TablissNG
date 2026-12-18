@@ -200,8 +200,12 @@ test.describe("NBA Scores widget", () => {
     test("shows only games in progress", async ({ page }) => {
       await addFilteredNbaWidget(page, { onlyLive: true });
 
-      await expect(page.locator(".nba-game")).toHaveCount(4);
-      await expect(page.locator(".nba-container")).not.toContainText("Final");
+      await expect(page.locator(".nba-game .teams")).toHaveText([
+        "OKC - LAL",
+        "CLE - ORL",
+        "MIN - LAC",
+        "DEN - SAC",
+      ]);
     });
 
     test("combines the team filter with games in progress", async ({
