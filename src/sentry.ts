@@ -166,8 +166,12 @@ export const initSentry = (): void => {
   });
 
   dbStorage.then(
-    () => {
+    (storage) => {
       storageReady = true;
+      if (storage?.incomplete) {
+        buffer.length = 0;
+        return;
+      }
       syncClient();
       DB.listen(db, ([key]) => {
         if (key === "crashReportingEnabled") syncClient();

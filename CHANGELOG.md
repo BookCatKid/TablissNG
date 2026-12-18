@@ -16,6 +16,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Retry failed settings writes without overwriting newer edits or replaying completed saves.
+
 - Preserve original error stacks in crash reports and redact URLs and credentials from exception messages.
 
 - Pause widget refreshes in hidden tabs, retry failed requests, and prevent older responses from overwriting updated settings.

@@ -136,6 +136,7 @@ test("isolates an incomplete chunk set from unrelated sync values", () => {
   delete stored[chunkKeys[0]];
 
   const decoded = decodeSyncStorage(stored, NAME);
+  expect(decoded.incomplete).toBe(true);
   expect(decoded.entries).toEqual([["locale", "en-US"]]);
   expect(decoded.chunkSets.get(KEY)).toEqual({
     chunkCount: encoded.chunkCount,
@@ -171,6 +172,7 @@ test("rejects unbounded chunk counts without blocking unrelated sync values", ()
   };
 
   const decoded = decodeSyncStorage(stored, NAME);
+  expect(decoded.incomplete).toBe(true);
   expect(decoded.entries).toEqual([["locale", "en-US"]]);
   expect(decoded.chunkSets.has(KEY)).toBe(false);
 });
