@@ -161,7 +161,7 @@ const CoordinateInput: FC<Props> = ({ latitude, longitude, onChange }) => {
 };
 
 const LocationInput: FC<Props> = ({ onChange, ...props }) => {
-  const hasCoordinates = props.longitude && props.latitude;
+  const hasCoordinates = props.longitude != null && props.latitude != null;
   const [lookUp, toggleLookUp] = useToggle(!hasCoordinates);
 
   const handleChange = (coords: Coordinates) => {

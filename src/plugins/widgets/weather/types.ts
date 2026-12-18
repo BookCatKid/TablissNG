@@ -16,13 +16,11 @@ export type Data = Coordinates & {
   units: "auto" | "si" | "us"; // `auto` has been removed, but may still be present in settings
 };
 
-export type Cache =
-  | {
-      timestamp: number;
-      conditions: Conditions[];
-      dailyConditions: DailyConditions[];
-    }
-  | undefined;
+export type Cache = {
+  timestamp: number;
+  conditions: Conditions[];
+  dailyConditions: DailyConditions[];
+};
 
 export type Props = API<Data, Cache>;
 

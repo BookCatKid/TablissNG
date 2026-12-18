@@ -15,49 +15,25 @@ import {
   TwoPartJokeAPIResponse,
 } from "./types";
 
-const Joke: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
-  // Grab the user's locale
+const Joke: FC<Props> = (props) => {
+  const { cache, data = defaultData } = props;
   const locale = useValue(db, "locale");
 
-  // Map to supported language
-  const mapLocaleToJokeAPILang = (locale: string): string => {
-    const defaultLanguage = "en";
-    const supportedLanguages: string[] = ["cs", "de", "en", "es", "fr", "pt"];
-    const [lang] = locale.split("-");
-    return supportedLanguages.includes(lang) ? lang : defaultLanguage;
-  };
-
+  const [lang] = locale.split("-");
+  const language = ["cs", "de", "en", "es", "fr", "pt"].includes(lang)
+    ? lang
+    : "en";
   useCachedEffect(
-    () => {
-      loader.push();
-
-      const apiLocale = mapLocaleToJokeAPILang(locale);
-
-      getJoke(data.categories, apiLocale)
-        .then((joke) => {
-          const text = isTwoPartJoke(joke)
-            ? joke.setup
-            : isSingleJoke(joke)
-              ? joke.joke
-              : "";
-
-          // if joke is too long, retry
-          if (text.length > data.maxPreviewLength) {
-            console.log("Joke too long, retrying...");
-            return getJoke(data.categories, apiLocale);
-          }
-
-          return joke;
-        })
-        .then((finalJoke) => {
-          setCache(finalJoke);
-        })
-        .finally(() => {
-          loader.pop();
-        });
+    props,
+    async (signal) => {
+      const load = () => getJoke(data.categories, language, signal);
+      const joke = await load();
+      if (isJokeError(joke)) return joke;
+      const preview = isTwoPartJoke(joke) ? joke.setup : joke.joke;
+      return preview.length > data.maxPreviewLength ? load() : joke;
     },
-    cache?.timestamp ? cache.timestamp + data.timeout : 0,
-    [data.categories],
+    data.timeout,
+    [data.categories, language, data.maxPreviewLength],
   );
 
   if (!cache) {

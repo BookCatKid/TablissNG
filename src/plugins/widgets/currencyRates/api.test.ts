@@ -1,4 +1,4 @@
-import { getExpiry, planFetches, rateKey } from "./api";
+import { planFetches, rateKey } from "./api";
 import {
   CRYPTO_ASSETS,
   FIAT_CODES,
@@ -39,20 +39,6 @@ describe("currencyRates/api", () => {
     expect(plan.fiatBases.sort()).toEqual(["eur", "usd"]);
     expect(plan.coingeckoIds).toEqual(["bitcoin"]);
     expect(plan.coingeckoVsCurrencies).toEqual(["usd"]);
-  });
-
-  it("fetches immediately when there is no cache yet", () => {
-    expect(getExpiry(undefined, 300)).toBe(0);
-  });
-
-  it("stays pinned at zero for 'every new tab', instead of drifting with the cache timestamp", () => {
-    expect(getExpiry({ rates: {}, timestamp: Date.now() }, 0)).toBe(0);
-    expect(getExpiry({ rates: {}, timestamp: Date.now() + 10_000 }, 0)).toBe(0);
-  });
-
-  it("computes a timestamp-based expiry for a non-zero interval", () => {
-    const cache = { rates: {}, timestamp: 1000 };
-    expect(getExpiry(cache, 300)).toBe(1000 + 300 * 1000);
   });
 });
 

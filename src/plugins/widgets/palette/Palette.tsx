@@ -1,43 +1,23 @@
 import "./Palette.sass";
 
-import { FC, useMemo, useState } from "react";
+import type { FC } from "react";
 
 import { useCachedEffect } from "../../../hooks";
+import { SECONDS } from "../../../utils";
 import { getRandomColorPalette } from "./api";
 import Color from "./Color";
 import { defaultData, Props } from "./types";
 
-const Palette: FC<Props> = ({
-  cache,
-  data = defaultData,
-  setCache,
-  loader,
-}) => {
-  const [fetching, setFetching] = useState(data.refreshInterval === 0);
-
-  const expires = useMemo(
-    () =>
-      data.refreshInterval === 0
-        ? 0
-        : cache
-          ? cache.timestamp + data.refreshInterval * 1000
-          : 0,
-    [cache?.timestamp, data.refreshInterval],
+const Palette: FC<Props> = (props) => {
+  const { cache, data = defaultData } = props;
+  const { loading, error } = useCachedEffect(
+    props,
+    getRandomColorPalette,
+    data.refreshInterval * SECONDS,
   );
+  if (error && !cache?.palette.length) return null;
 
-  useCachedEffect(
-    () => {
-      setFetching(true);
-      getRandomColorPalette(loader).then((newCache) => {
-        setCache(newCache);
-        setFetching(false);
-      });
-    },
-    expires,
-    [],
-  );
-
-  if (fetching || cache?.isLoading || !cache?.palette) {
+  if (loading || !cache?.palette.length) {
     return (
       <div className="Palette is-loading">
         {[1, 2, 3, 4, 5].map((i) => (

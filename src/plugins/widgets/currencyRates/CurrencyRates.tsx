@@ -1,6 +1,6 @@
 import "./CurrencyRates.sass";
 
-import type { FC } from "react";
+import { type FC, useEffect } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
 import { usePushError } from "../../../api";
@@ -8,7 +8,8 @@ import { db } from "../../../db/state";
 import { useCachedEffect } from "../../../hooks";
 import { Icon } from "../../../icons";
 import { useValue } from "../../../lib/db/react";
-import { getExpiry, getRates, rateKey } from "./api";
+import { SECONDS } from "../../../utils";
+import { getRates, rateKey } from "./api";
 import { isIconUrl, resolveAsset } from "./assets";
 import { defaultData, Props } from "./types";
 
@@ -32,26 +33,23 @@ const AssetIcon: FC<{ icon: string }> = ({ icon }) =>
     <Icon className="currency-rate-icon" name={icon} />
   );
 
-const CurrencyRates: FC<Props> = ({
-  cache,
-  data = defaultData,
-  setCache,
-  loader,
-}) => {
+const CurrencyRates: FC<Props> = (props) => {
+  const { cache, data = defaultData } = props;
   const intl = useIntl();
-  const pushError = usePushError();
   const locale = useValue(db, "locale");
-  const pairsKey = JSON.stringify(data.pairs);
+  const pairsKey = JSON.stringify(data.pairs.map(({ from, to }) => [from, to]));
 
-  useCachedEffect(
-    () => {
-      getRates(data.pairs, loader)
-        .then((rates) => setCache({ rates, timestamp: Date.now() }))
-        .catch(pushError);
-    },
-    getExpiry(cache, data.refreshInterval),
+  const pushError = usePushError();
+  const { error } = useCachedEffect(
+    props,
+    (signal) => getRates(data.pairs, signal),
+    data.pairs.length ? data.refreshInterval * SECONDS : null,
     [pairsKey],
   );
+
+  useEffect(() => {
+    if (error) pushError(error);
+  }, [error, pushError]);
 
   if (data.pairs.length === 0) {
     return (

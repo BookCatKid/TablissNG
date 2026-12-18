@@ -1,31 +1,91 @@
-import { EffectCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
-import { Cache } from "../plugins";
-import { wrap } from "../utils";
+import type { Cache, Loader } from "../plugins/types";
+import { MINUTES, SECONDS, wrap } from "../utils";
+import { usePageVisible } from "./usePageVisible";
 import { useTime } from "./useTime";
 
-/**
- * A cached effect that automatically reruns after the expires time or on deps change.
- */
-export function useCachedEffect(
-  effect: EffectCallback,
-  expires: Date | number,
-  deps: unknown[],
+/** Refresh on each new tab for a zero interval. A null interval disables requests. */
+export function useCachedEffect<T extends { timestamp: number }>(
+  { cache, setCache, loader }: Cache<T> & { loader: Loader },
+  load: (signal: AbortSignal) => Promise<T>,
+  interval: number | null,
+  deps: unknown[] = [],
 ) {
-  const time = useTime("absolute");
-  const prevDeps = useRef(deps);
-  const prevExpires = useRef<Date | number | undefined>(undefined);
+  const visible = usePageVisible();
+  const requestRef = useRef<AbortController | null>(null);
+  const [failure, setFailure] = useState<{
+    cache?: T;
+    retryAt: number;
+    error: Error;
+  }>();
+  const failed = failure?.cache === cache ? failure : undefined;
+  const [loading, setLoading] = useState(false);
+  const depsRef = useRef(deps);
+  const loadedRef = useRef(false);
+  const enabled = interval !== null;
+
+  const refresh = useEffectEvent(async () => {
+    if (requestRef.current || document.hidden) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    const timeout = setTimeout(() => controller.abort(), 10 * SECONDS);
+    loader.push();
+    setLoading(true);
+    try {
+      const next = await load(controller.signal);
+      if (requestRef.current !== controller) return;
+      controller.signal.throwIfAborted();
+      loadedRef.current = true;
+      setFailure(undefined);
+      setCache(next);
+    } catch (error) {
+      if (requestRef.current !== controller) return;
+      console.error(error);
+      controller.abort();
+      setFailure({
+        cache,
+        retryAt: Date.now() + MINUTES,
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
+    } finally {
+      clearTimeout(timeout);
+      loader.pop();
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+      }
+    }
+  });
+
+  // A different location or provider invalidates the data. Changing the interval does not.
+  useEffect(() => {
+    if (!areDepsEqual(depsRef.current, deps)) {
+      depsRef.current = deps;
+      setCache(undefined);
+      setFailure(undefined);
+      setLoading(false);
+    }
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+      loadedRef.current = false;
+    };
+  }, [enabled, setCache, ...deps]);
 
   useEffect(() => {
-    const depsChanged = !areDepsEqual(prevDeps.current, deps);
-    const expired = time >= expires && expires !== prevExpires.current;
+    if (!visible || interval === null || loading) return;
+    if (!failed && cache?.timestamp && interval === 0 && loadedRef.current)
+      return;
+    const expires =
+      cache?.timestamp && interval ? cache.timestamp + interval : 0;
+    const due = failed?.retryAt ?? expires;
+    const timer = setTimeout(refresh, Math.max(0, due - Date.now()));
+    return () => clearTimeout(timer);
+  }, [visible, interval, cache, failed, loading, ...deps]);
 
-    if (depsChanged || expired) {
-      prevDeps.current = deps;
-      prevExpires.current = expires;
-      return effect();
-    }
-  }, [...deps, expires, time]);
+  return { loading: enabled && loading, error: failed?.error };
 }
 
 export type RotatingCache<Item> = {
