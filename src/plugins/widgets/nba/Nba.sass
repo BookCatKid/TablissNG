@@ -1,8 +1,15 @@
 .nba-container
   max-height: 45vh
   overflow: hidden
+  scrollbar-width: none
   &:hover
-      overflow-y: auto
+    overflow-y: auto
+  &.fade-top
+    --fade-top: 2.5em
+  &.fade-bottom
+    --fade-bottom: 2.5em
+  &.fade-top, &.fade-bottom
+    mask-image: linear-gradient(transparent, black var(--fade-top, 0px), black calc(100% - var(--fade-bottom, 0px)), transparent)
   .nba-game
     display: grid
     grid-template-columns: 25% 50% 25%

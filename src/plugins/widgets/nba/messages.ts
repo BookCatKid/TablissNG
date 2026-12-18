@@ -55,8 +55,8 @@ export const messages = defineMessages({
   },
   overtime: {
     id: "plugins.nba.overtime",
-    defaultMessage:
-      "{overtime, select, 1 {OT} 2 {2OT} 3 {3OT} 4 {4OT} other {OT}} {clock}",
+    // eslint-disable-next-line formatjs/prefer-full-sentence -- NBA notation joins the number and OT (2OT).
+    defaultMessage: "{overtime, select, 1 {OT} other {{overtime}OT}} {clock}",
     description:
       "Status of a game in overtime: OT for the first overtime, 2OT for the second, and so on, followed by the game clock",
   },
@@ -69,8 +69,8 @@ export const messages = defineMessages({
   },
   endOfOvertime: {
     id: "plugins.nba.endOfOvertime",
-    defaultMessage:
-      "End of {overtime, select, 1 {OT} 2 {2OT} 3 {3OT} 4 {4OT} other {OT}}",
+    // eslint-disable-next-line formatjs/prefer-full-sentence -- NBA notation joins the number and OT (2OT).
+    defaultMessage: "End of {overtime, select, 1 {OT} other {{overtime}OT}}",
     description:
       "Status of a game at the end of an overtime period, e.g. End of OT or End of 2OT",
   },

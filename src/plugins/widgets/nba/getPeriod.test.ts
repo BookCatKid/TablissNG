@@ -39,6 +39,7 @@ describe("nba/getPeriod", () => {
     expect(getPeriod(makeGame({ period: 6, clock: "0:45" }), null, intl)).toBe(
       "2OT 0:45",
     );
+    expect(getPeriod(makeGame({ period: 9 }), null, intl)).toBe("5OT 12:00");
   });
 
   it("shows halftime", () => {
@@ -57,6 +58,9 @@ describe("nba/getPeriod", () => {
     expect(
       getPeriod(makeGame({ phase: "endOfPeriod", period: 5 }), null, intl),
     ).toBe("End of OT");
+    expect(
+      getPeriod(makeGame({ phase: "endOfPeriod", period: 9 }), null, intl),
+    ).toBe("End of 5OT");
   });
 
   it("shows final, even after overtime", () => {

@@ -1,6 +1,6 @@
 import "./Nba.sass";
 
-import { type FC, useRef, useState } from "react";
+import { type FC, useLayoutEffect, useRef, useState } from "react";
 import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
@@ -53,6 +53,28 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   const [failedAt, setFailedAt] = useState<number | null>(null);
   const visible = usePageVisible();
   const refreshingRef = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const update = () => {
+      const { scrollTop, scrollHeight, clientHeight } = list;
+      list.classList.toggle("fade-top", scrollTop > 1);
+      list.classList.toggle(
+        "fade-bottom",
+        scrollHeight - clientHeight - scrollTop > 1,
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    observer.observe(list.firstElementChild!);
+    list.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", update);
+    };
+  }, []);
+
   const { teams, onlyLive } = data;
   const games = (cache?.games ?? []).filter(
     (game) =>
@@ -108,7 +130,11 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
     content = <FormattedMessage {...message} />;
   }
 
-  return <div className="nba-container">{content}</div>;
+  return (
+    <div className="nba-container" ref={listRef}>
+      <div>{content}</div>
+    </div>
+  );
 };
 
 export default Nba;
