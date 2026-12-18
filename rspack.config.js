@@ -143,10 +143,10 @@ const config = {
     }),
   ].filter(Boolean),
   devtool:
-    isWeb || !isProduction
-      ? "source-map"
-      : process.env.SENTRY_SOURCEMAPS
-        ? "hidden-source-map"
+    isProduction && process.env.SENTRY_SOURCEMAPS
+      ? "hidden-source-map"
+      : isWeb || !isProduction
+        ? "source-map"
         : false,
   stats: {
     warnings: true,

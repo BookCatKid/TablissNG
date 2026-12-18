@@ -23,6 +23,12 @@ const args = process.argv.slice(2);
 const noBuild = args.includes("--no-build");
 const arg = args.find((a) => !a.startsWith("--")) ?? "all";
 const targets = arg === "all" ? TARGETS : [arg];
+if (targets.some((target) => !TARGETS.includes(target))) {
+  console.error(
+    `Unknown target: ${arg}. Expected ${TARGETS.join(", ")}, or all.`,
+  );
+  process.exit(1);
+}
 const release = `tablissng@${version}`;
 
 const mapsIn = (dir) => globSync("**/*.map", { cwd: dir });
@@ -42,7 +48,7 @@ if (noBuild) {
   }
 }
 
-if (!process.env.SENTRY_AUTH_TOKEN) {
+if (!process.env.SENTRY_AUTH_TOKEN?.trim()) {
   try {
     process.env.SENTRY_AUTH_TOKEN = execFileSync("sentry", ["auth", "token"], {
       encoding: "utf8",
@@ -52,7 +58,7 @@ if (!process.env.SENTRY_AUTH_TOKEN) {
     // `sentry` CLI not installed or not logged in
   }
 }
-if (!process.env.SENTRY_AUTH_TOKEN) {
+if (!process.env.SENTRY_AUTH_TOKEN?.trim()) {
   console.error(
     "Set SENTRY_AUTH_TOKEN in .env to upload source maps, or run `sentry auth login`.",
   );
@@ -60,12 +66,6 @@ if (!process.env.SENTRY_AUTH_TOKEN) {
 }
 
 const cli = new SentryCli(null, { org: ORG, project: PROJECT });
-
-// Created implicitly by the upload if missing; done first so auth or
-// permission problems fail fast.
-await cli
-  .execute(["releases", "new", release], true)
-  .catch(() => console.log(`Release ${release} already exists`));
 
 for (const target of targets) {
   const dir = `dist/${target}`;
@@ -79,7 +79,17 @@ for (const target of targets) {
   console.log(`\nUploading source maps for ${dir} (dist=${target})`);
   await cli.execute(["sourcemaps", "inject", dir], true);
   await cli.execute(
-    ["sourcemaps", "upload", dir, "--release", release, "--dist", target],
+    [
+      "sourcemaps",
+      "upload",
+      dir,
+      "--release",
+      release,
+      "--dist",
+      target,
+      "--validate",
+      "--wait",
+    ],
     true,
   );
   for (const map of mapsIn(dir)) {

@@ -10,6 +10,7 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       require_secrets: ${{ github.ref == 'refs/heads/main' }}
+      upload_sourcemaps: ${{ github.ref == 'refs/heads/main' }}
     secrets: inherit
 
   deploy:

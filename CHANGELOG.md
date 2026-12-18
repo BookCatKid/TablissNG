@@ -15,6 +15,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Upload matching Sentry source maps before packaging published builds so crash reports can resolve original source locations.
+
 - Include the Sentry DSN in packaged builds and require all build secrets before publishing.
 
 - Preserve uploaded backgrounds when importing settings, including settings from another device (#198).
