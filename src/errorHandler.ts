@@ -5,7 +5,8 @@ export type ErrorLogEntry = {
   raw?: unknown;
 };
 
-const errorLog: ErrorLogEntry[] = [];
+let errorLog: ErrorLogEntry[] = [];
+const MAX_ERRORS = 100;
 const listeners: Array<(entry: ErrorLogEntry) => void> = [];
 
 /** Subscribe to new error log entries. Returns an unsubscribe function. */
@@ -17,15 +18,31 @@ export function onError(listener: (entry: ErrorLogEntry) => void): () => void {
   };
 }
 
+const causeStack = (value: unknown) =>
+  value instanceof Error && value.cause instanceof Error
+    ? value.cause.stack
+    : undefined;
+
 /** Record an error to the in-memory log */
-export function capture(error: unknown): void {
+export function capture(error: unknown, message?: string): void {
+  const detail =
+    message ?? (error instanceof Error ? error.message : String(error));
+  const stack = error instanceof Error ? error.stack : undefined;
+  const now = Date.now();
+  const duplicate = errorLog.some(
+    (entry) =>
+      now - Date.parse(entry.timestamp) < 60_000 &&
+      entry.message === detail &&
+      entry.stack === stack &&
+      causeStack(entry.raw) === causeStack(error),
+  );
   const entry: ErrorLogEntry = {
     timestamp: new Date().toISOString(),
-    message: error instanceof Error ? error.message : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
+    message: detail,
+    stack,
     raw: error,
   };
-  errorLog.push(entry);
+  if (!duplicate) errorLog = [...errorLog.slice(1 - MAX_ERRORS), entry];
   for (const fn of listeners) {
     try {
       fn(entry);

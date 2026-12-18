@@ -1,3 +1,4 @@
+import { capture } from "../../../errorHandler";
 import { API } from "../../types";
 import { bibleVerses } from "./bibleVerses";
 import { Quote } from "./types";
@@ -6,12 +7,14 @@ import { Quote } from "./types";
 async function getDeveloperExcuse(): Promise<{ quote: string }> {
   try {
     const res = await fetch("https://api.tabliss.io/v1/developer-excuses");
-    const body = await res.json();
+    if (!res.ok) throw new Error(`Quote request failed: ${res.status}`);
+    const body = JSON.parse(await res.text());
 
     return {
       quote: body.data,
     };
   } catch (err) {
+    capture(err);
     return {
       quote: "Unable to get a new developer excuse.",
     };
@@ -33,7 +36,8 @@ async function getRandomQuotableQuote(): Promise<{
         res = await fetch("https://quotable.vercel.app/quotes/random?limit=1");
       }
     }
-    const body = await res.json();
+    if (!res.ok) throw new Error(`Quote request failed: ${res.status}`);
+    const body = JSON.parse(await res.text());
     const quote = body[0];
 
     return {
@@ -41,6 +45,7 @@ async function getRandomQuotableQuote(): Promise<{
       author: quote.author,
     };
   } catch (err) {
+    capture(err);
     return {
       quote: "Unable to get quotable quote.",
       author: undefined,
@@ -56,7 +61,8 @@ async function getRandomDwylQuote(): Promise<{
     const res = await fetch(
       "https://raw.githubusercontent.com/dwyl/quotes/refs/heads/main/quotes.json",
     );
-    const body = await res.json();
+    if (!res.ok) throw new Error(`Quote request failed: ${res.status}`);
+    const body = JSON.parse(await res.text());
     const quote = body[Math.floor(Math.random() * body.length)];
 
     return {
@@ -64,6 +70,7 @@ async function getRandomDwylQuote(): Promise<{
       author: quote.author,
     };
   } catch (err) {
+    capture(err);
     return {
       quote: "Unable to get dwyl quote.",
       author: undefined,

@@ -1,3 +1,4 @@
+import { capture } from "../../../errorHandler";
 import { API } from "../../types";
 import { Cache, Coordinates, Data } from "./types";
 
@@ -24,9 +25,10 @@ export async function getForecast(
     `temperature_unit=${units === "us" ? "fahrenheit" : "celsius"}`;
   try {
     const res = await fetch(url);
-    if (!res.ok) return;
-    const body = await res.json();
-    if (!body?.hourly?.time || !body?.daily?.time) return;
+    if (!res.ok) throw new Error(`Forecast request failed: ${res.status}`);
+    const body = JSON.parse(await res.text());
+    if (!body?.hourly?.time || !body?.daily?.time)
+      throw new Error("Invalid forecast response");
 
     return {
       timestamp: Date.now(),
@@ -44,8 +46,8 @@ export async function getForecast(
         weatherCode: body.daily.weathercode[i],
       })),
     };
-  } catch {
-    return;
+  } catch (error) {
+    capture(error);
   } finally {
     loader.pop();
   }
@@ -60,7 +62,14 @@ export function requestLocation(): Promise<Coordinates> {
           latitude: round(coords.latitude),
           longitude: round(coords.longitude),
         }),
-      reject,
+      (error) => {
+        const failure = new Error(
+          `Geolocation (${error.code}): ${error.message}`,
+        );
+        if (error.code === error.PERMISSION_DENIED)
+          failure.name = "NotAllowedError";
+        reject(failure);
+      },
       { timeout: 10000 },
     ),
   );
@@ -73,16 +82,16 @@ export async function geocodeLocation(
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${query}&count=1`;
     const res = await fetch(url);
-    if (!res.ok) return;
-    const data = await res.json();
+    if (!res.ok) throw new Error(`Geocoding request failed: ${res.status}`);
+    const data = JSON.parse(await res.text());
     if (!data?.results?.[0]) return;
 
     return {
       latitude: round(data.results[0].latitude),
       longitude: round(data.results[0].longitude),
     };
-  } catch {
-    return;
+  } catch (error) {
+    capture(error);
   }
 }
 
