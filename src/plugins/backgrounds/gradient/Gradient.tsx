@@ -1,5 +1,6 @@
 import { FC, useEffect, useState } from "react";
 
+import { capture } from "../../../errorHandler";
 import { defaultData, Props } from "./types";
 
 interface GradientData {
@@ -25,7 +26,7 @@ const Gradient: FC<Props> = ({ data = defaultData, setData }) => {
           setData({ ...data, currentGradientName: selectedGradient.name });
         })
         .catch((error) => {
-          console.error("Failed to fetch random gradient:", error);
+          capture(error);
           setRandomGradient(null);
           setData({ ...data, currentGradientName: undefined });
         });

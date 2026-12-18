@@ -50,22 +50,8 @@ export const fetchImages = async ({
   }
 
   const res = await fetch(`${url}?${params}`, { headers, cache: "no-cache" });
+  if (!res.ok) throw new Error(`Unsplash request failed: ${res.status}`);
   const body = await res.json();
-
-  if (res.status != 200) {
-    const empty: Image[] = [
-      {
-        src: "",
-        credit: {
-          imageLink: "",
-          location: undefined,
-          userName: "",
-          userLink: "",
-        },
-      },
-    ];
-    return empty;
-  }
 
   if (Array.isArray(body)) {
     return body.map((item: any) => ({
@@ -78,8 +64,7 @@ export const fetchImages = async ({
       },
     }));
   } else {
-    console.error("Expected an array, but received:", body);
-    return [];
+    throw new Error("Invalid Unsplash response");
   }
 };
 

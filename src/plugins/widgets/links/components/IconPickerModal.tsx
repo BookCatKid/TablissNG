@@ -2,6 +2,7 @@ import type { FC } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { defineMessages, FormattedMessage, useIntl } from "react-intl";
 
+import { capture } from "../../../../errorHandler";
 import { iconCatalog, IconPreview } from "../../../../icons";
 import {
   browseIconSet,
@@ -142,6 +143,7 @@ export const IconPickerModal: FC<IconPickerModalProps> = ({
       .then(setIconSets)
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
+          capture(error);
           setIconSets([]);
         }
       })
@@ -177,6 +179,7 @@ export const IconPickerModal: FC<IconPickerModalProps> = ({
         .then((results) => setRequestState({ status: "ready", ...results }))
         .catch((error: unknown) => {
           if (!(error instanceof DOMException && error.name === "AbortError")) {
+            capture(error);
             setRequestState({ status: "error", icons: [], total: 0 });
           }
         });

@@ -1,3 +1,4 @@
+import { capture } from "../../../../errorHandler";
 import { TrelloSession } from "../types";
 
 /**
@@ -40,16 +41,14 @@ export const trelloAuthFlow = async (): Promise<TrelloSession | null> => {
       await revokeStaleSession(staleSession);
     }
   } catch (error) {
-    console.warn(`TRELLO: Failed to clear previous session ${error}`);
+    capture(error);
   }
 
   const expiry = Date.now() + 60 * 60 * 24 * 30 * 1000; // tokens live for 1 month
   const self = await fetch(
     `https://api.trello.com/1/members/me?key=${TRELLO_API_KEY}&token=${token}`,
   );
-  if (!self.ok) {
-    return null;
-  }
+  if (!self.ok) throw new Error(`Trello sign-in failed: ${self.status}`);
 
   const { id } = await self.json();
   return {
@@ -80,18 +79,10 @@ const revokeStaleSession = async (stale: TrelloSession) => {
     key: TRELLO_API_KEY,
     token: stale.accessToken,
   });
-  try {
-    const revokeResult = await fetch(
-      `https://api.trello.com/1/tokens/${stale.accessToken}/?${params.toString()}`,
-      { method: "DELETE" },
-    );
-
-    if (!revokeResult.ok) {
-      console.warn("TRELLO: Failed to revoke previous token");
-    } else {
-      console.log("TRELLO: Successfully revoked previous token");
-    }
-  } catch (error) {
-    console.warn(`TRELLO: Failed to delete stale token ${error}`);
-  }
+  const revokeResult = await fetch(
+    `https://api.trello.com/1/tokens/${stale.accessToken}/?${params.toString()}`,
+    { method: "DELETE" },
+  );
+  if (!revokeResult.ok && revokeResult.status !== 404)
+    throw new Error(`Trello token revocation failed: ${revokeResult.status}`);
 };

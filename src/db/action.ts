@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 
+import { capture } from "../errorHandler";
 import { DB } from "../lib";
 import migrateFrom2 from "./migrations/migrate2";
 import { selectWidgets } from "./select";
@@ -27,30 +28,21 @@ export const setBackground = (key: string): void => {
   try {
     DB.put(db, `background/id/${current.key}` as any, current.id as any);
     const displayKey = `background/display/${current.key}` as any;
-    try {
-      const isDefault =
-        JSON.stringify(current.display || {}) ===
-        JSON.stringify(defaultDisplay);
-      if (isDefault) {
-        // Remove any stored default display.
-        DB.del(db, displayKey);
-      } else {
-        DB.put(db, displayKey, current.display as any);
-      }
-    } catch {
-      //
+    const isDefault =
+      JSON.stringify(current.display || {}) === JSON.stringify(defaultDisplay);
+    if (isDefault) {
+      // Remove any stored default display.
+      DB.del(db, displayKey);
+    } else {
+      DB.put(db, displayKey, current.display as any);
     }
     // Backup plugin data for this background
-    try {
-      const currentData = DB.get(db, `data/${current.id}` as any);
-      if (typeof currentData !== "undefined") {
-        DB.put(db, `background/data/${current.key}` as any, currentData);
-      }
-    } catch {
-      //
+    const currentData = DB.get(db, `data/${current.id}` as any);
+    if (typeof currentData !== "undefined") {
+      DB.put(db, `background/data/${current.key}` as any, currentData);
     }
-  } catch {
-    //
+  } catch (error) {
+    capture(error);
   }
 
   // Reuse a previously allocated id for this key so that any plugin
@@ -70,7 +62,7 @@ export const setBackground = (key: string): void => {
       }
     }
   } catch (err) {
-    console.warn("Failed to restore plugin data:", err);
+    capture(err);
   }
 
   DB.put(db, "background", {
@@ -118,7 +110,7 @@ export const setWidgetDisplay = (
 ) => {
   const widget = DB.get(db, `widget/${id}`);
   if (!widget) {
-    console.error(`Widget ${id} not found`);
+    capture(new Error("Cannot update display for missing widget"));
     return;
   }
 

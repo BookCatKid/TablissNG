@@ -20,6 +20,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 - Pause widget refreshes in hidden tabs, retry failed requests, and prevent older responses from overwriting updated settings.
 
+- Report failed background and widget requests and allow rotating backgrounds to retry after a failed first load.
+
 - Upload matching Sentry source maps before packaging published builds so crash reports can resolve original source locations.
 
 - Include the Sentry DSN in packaged builds and require all build secrets before publishing.

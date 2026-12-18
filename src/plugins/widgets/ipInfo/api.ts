@@ -18,10 +18,6 @@ export async function getIpInfo(loader: API["loader"]): Promise<IpData> {
       country: data.location.country.name,
       region: data.location.region_name,
     }))
-    .catch((error) => {
-      console.error("gogeoip.com fetch error:", error);
-      throw error;
-    })
     .catch(() =>
       fetch("https://ipinfo.io/json?inc=ip,city,country,region")
         .then((res) => {
@@ -30,10 +26,16 @@ export async function getIpInfo(loader: API["loader"]): Promise<IpData> {
           }
           return res.json();
         })
-        .catch(() => fetch("https://ipwho.is").then((res) => res.json())),
+        .catch(async () => {
+          const res = await fetch("https://ipwho.is");
+          if (!res.ok) throw new Error(`ipwho.is failed: ${res.status}`);
+          return res.json();
+        }),
     );
 
   const data = await primary.finally(() => loader.pop());
+  if (typeof data?.ip !== "string" || !data.ip)
+    throw new Error("Invalid IP lookup response");
 
   return {
     ip: data.ip,

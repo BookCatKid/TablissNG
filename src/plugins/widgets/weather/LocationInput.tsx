@@ -3,6 +3,7 @@ import "./LocationInput.sass";
 import { type FC, type FormEvent, useState } from "react";
 import { defineMessages, FormattedMessage, useIntl } from "react-intl";
 
+import { capture } from "../../../errorHandler";
 import { useToggle } from "../../../hooks";
 import { Icon } from "../../../icons";
 import { geocodeLocation, requestLocation } from "./api";
@@ -59,8 +60,12 @@ const GeocodeInput: FC<Props> = ({ onChange }) => {
   const handleGeocode = (event: FormEvent) => {
     event.preventDefault();
     geocodeLocation(query)
-      .then((coords) => onChange({ ...coords, name: query }))
-      .catch(() => {
+      .then((coords) => {
+        if (coords) onChange({ ...coords, name: query });
+        else alert(intl.formatMessage(messages.unableToFindLocation));
+      })
+      .catch((error) => {
+        capture(error);
         alert(intl.formatMessage(messages.unableToFindLocation));
       });
   };
@@ -98,13 +103,14 @@ const CoordinateInput: FC<Props> = ({ latitude, longitude, onChange }) => {
   const handleLocate = () => {
     requestLocation()
       .then(onChange)
-      .catch((err) =>
+      .catch((err) => {
+        capture(err);
         alert(
           intl.formatMessage(messages.cannotDetermineLocation, {
             err: err.message,
           }),
-        ),
-      );
+        );
+      });
   };
 
   return (

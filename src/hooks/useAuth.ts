@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { StoreApi, UseBoundStore } from "zustand";
 
+import { capture } from "../errorHandler";
 import { AuthState } from "../plugins/shared/interfaces/AuthState";
 import { Session } from "../plugins/shared/types/Session";
 
@@ -36,16 +37,8 @@ export default function useAuth<T extends Session>(
    * @returns
    */
   const checkAuth = async () => {
-    try {
-      const token = await getSession();
-      if (!token) {
-        return false;
-      }
-      return token.expires > Date.now();
-    } catch (err) {
-      console.error(err);
-      throw err;
-    }
+    const token = await getSession();
+    return !!token && token.expires > Date.now();
   };
 
   useEffect(() => {
@@ -54,7 +47,7 @@ export default function useAuth<T extends Session>(
         const auth = await checkAuth();
         setAuthStatus(auth ? "authenticated" : "unauthenticated");
       } catch (err) {
-        console.error("AUTH: Error checking authentication status: ", err);
+        capture(err);
         setAuthError("Failed to check authentication status");
         setAuthStatus("unauthenticated");
       } finally {
@@ -71,17 +64,18 @@ export default function useAuth<T extends Session>(
    * @param authFlow
    */
   const signIn = async (authFlow: () => Promise<T | null>) => {
-    console.log("AUTH: Authenticating");
+    setAuthError("");
     setAuthStatus("pending");
     try {
       const session: T | null = await authFlow();
       if (!session) {
-        throw Error("Failed to authenticate");
+        setAuthStatus("unauthenticated");
+        return;
       }
       await browser.storage.local.set({ [sessionName]: { ...session } });
       setAuthStatus("authenticated");
     } catch (err) {
-      console.error("AUTH: SIGN IN ERROR: ", err);
+      capture(err);
       setAuthError("Failed to authenticate user");
       setAuthStatus("unauthenticated");
     }
@@ -92,19 +86,21 @@ export default function useAuth<T extends Session>(
    * @param onSignOut
    */
   const signOut = async (onSignOut?: (session: T) => Promise<void>) => {
-    console.log("TRELLO: Signing out goodbye :)");
     setAuthStatus("pending");
     setAuthError("");
-    const session = await getSession();
-    await browser.storage.local.remove(sessionName);
+    let removed = false;
     try {
+      const session = await getSession();
+      await browser.storage.local.remove(sessionName);
+      removed = true;
       if (onSignOut && session) {
         await onSignOut(session);
       }
     } catch (error) {
-      console.error("AUTH: Failed to run onSignOut");
+      capture(error);
+      setAuthError("Failed to sign out");
     } finally {
-      setAuthStatus("unauthenticated");
+      setAuthStatus(removed ? "unauthenticated" : authStatus);
     }
   };
 

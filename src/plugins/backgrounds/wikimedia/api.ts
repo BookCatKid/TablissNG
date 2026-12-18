@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 
+import { capture } from "../../../errorHandler";
 import { parseLocalDate } from "../../../utils";
 
 export const formatDateForApi = (date: string): string => {
@@ -20,7 +21,7 @@ export const fetchFeaturedContent = async ({
   if (res.ok) {
     return body;
   } else {
-    console.error("Error fetching featured content:", body);
+    capture(new Error(`Wikimedia request failed: ${res.status}`));
     return null;
   }
 };

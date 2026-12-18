@@ -1,6 +1,7 @@
 // API used: https://github.com/noworneverev/leetcode-api
-
 import { Activity } from "react-activity-calendar";
+
+import { capture } from "../../../errorHandler";
 
 const url = "https://leetcode-api-pied.vercel.app/user";
 
@@ -8,7 +9,10 @@ export const fetchCalendar = async (userId: string) => {
   try {
     const res = await fetch(`${url}/${userId}/calendar`);
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 404) return null;
+      throw new Error(`LeetCode request failed: ${res.status}`);
+    }
 
     const json = await res.json();
     const calendar = json.submissionCalendar;
@@ -30,7 +34,7 @@ export const fetchCalendar = async (userId: string) => {
 
     return entries;
   } catch (e) {
-    console.error(e);
+    capture(e);
     return null;
   }
 };

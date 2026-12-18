@@ -2,6 +2,7 @@ import "./LiteratureClock.sass";
 
 import { FC, useEffect } from "react";
 
+import { capture } from "../../../errorHandler";
 import { useTime } from "../../../hooks";
 import { getQuoteByTimeCode, getTimeCode } from "./api";
 import { defaultData, Props } from "./types";
@@ -15,11 +16,7 @@ const LiteratureClock: FC<Props> = ({
   const timeCode = getTimeCode(time);
 
   useEffect(() => {
-    getQuoteByTimeCode(timeCode, data.sfw)
-      .then(setCache)
-      .catch((error) => {
-        console.error(error);
-      });
+    getQuoteByTimeCode(timeCode, data.sfw).then(setCache).catch(capture);
   }, [timeCode, data.sfw]);
 
   if (!cache) {

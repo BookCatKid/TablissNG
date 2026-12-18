@@ -13,7 +13,7 @@ export function useFullscreen() {
   const toggleFullscreen = document.fullscreenEnabled
     ? () =>
         document.fullscreenElement
-          ? document.exitFullscreen()
+          ? document.exitFullscreen().catch(pushError)
           : document.documentElement.requestFullscreen().catch(pushError)
     : false;
 
