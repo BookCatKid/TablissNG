@@ -1,3 +1,4 @@
+import { capture } from "../../errorHandler";
 import * as DB from "./db";
 import {
   decodeSyncStorage,
@@ -11,87 +12,75 @@ import {
 import { publishSyncStorageUsage } from "./storageQuota";
 import * as Stream from "./stream";
 
-/** IndexedDB storage provider */
-// TODO: clean up indexeddb usage, convert to promises and double check error handling
+interface Persistence {
+  errors: Stream.Stream<StorageError>;
+  flush: () => Promise<boolean>;
+  incomplete?: boolean;
+}
 
 const EXTENSION_SAVE_BATCH_TIMEOUT = 1000; // 1s
 
-export const indexeddb = (
+export const indexeddb = async (
   db: DB.Database,
   name: string,
-): Promise<Stream.Stream<StorageError>> => {
-  // Map idb errors to a standard format
-  const mapError = (message: string, err: unknown): StorageError => {
-    const target = err instanceof Event ? err.target : null;
-    const targetError =
-      target && "error" in target
-        ? (target as IDBRequest | IDBTransaction).error
-        : null;
-    const cause =
-      targetError instanceof Error
-        ? targetError
-        : err instanceof Error
-          ? err
-          : undefined;
-    return new StorageError(`IndexedDB: ${name}: ${message}`, { cause });
-  };
+): Promise<Persistence> => {
+  const mapError = (message: string, cause?: unknown) =>
+    new StorageError(`IndexedDB: ${name}: ${message}`, { cause });
 
-  return new Promise((resolve, reject) => {
-    const rejectError = (message: string) => (err: unknown) => {
-      reject(mapError(message, err));
-    };
-
+  const conn = await new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open(name, 1);
-    open.onerror = rejectError("Cannot open database");
-    open.onupgradeneeded = () => {
-      open.result.createObjectStore("changes");
+    open.onerror = () => reject(mapError("Cannot open database", open.error));
+    open.onblocked = () => {
+      open.onsuccess = () => open.result.close();
+      reject(mapError("Database upgrade blocked"));
     };
-    open.onsuccess = () => {
-      const conn = open.result;
-
-      const trx = conn.transaction("changes", "readonly");
-      trx.onerror = rejectError("Cannot read changes from store");
-      trx.onabort = trx.onerror;
-
-      const store = trx.objectStore("changes");
-      const keys = store.getAllKeys();
-      const values = store.getAll();
-      trx.oncomplete = () => {
-        // Both requests read the same snapshot in primary key order.
-        const records = values.result;
-        DB.atomic(db, (update) => {
-          keys.result.forEach((key, index) => {
-            if (typeof key === "string") DB.put(update, key, records[index]);
-          });
-        });
-
-        // Write
-        const errors = Stream.init<StorageError>();
-        DB.listen(
-          db,
-          batch((changes) => {
-            if (DEV) console.log("Storage: saving changes:", changes);
-
-            const trx = conn.transaction("changes", "readwrite");
-            trx.oncomplete = () => {}; // nice
-            trx.onerror = (error) =>
-              Stream.publish(
-                errors,
-                mapError("Cannot write changes to store", error),
-              );
-
-            const store = trx.objectStore("changes");
-            // TODO: iterator helpers
-            for (const [key, val] of changes) {
-              if (val === undefined) store.delete(key);
-              else store.put(val, key);
-            }
-          }),
-        );
-        resolve(errors);
-      };
-    };
+    open.onupgradeneeded = () => open.result.createObjectStore("changes");
+    open.onsuccess = () => resolve(open.result);
   });
+  conn.onversionchange = () => conn.close();
+
+  try {
+    // Both requests read the same snapshot in primary key order.
+    const tx = conn.transaction("changes", "readonly");
+    const store = tx.objectStore("changes");
+    const keys = store.getAllKeys();
+    const values = store.getAll();
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    const records = values.result;
+    DB.atomic(db, (update) => {
+      keys.result.forEach((key, index) => {
+        if (typeof key === "string") DB.put(update, key, records[index]);
+      });
+    });
+  } catch (error) {
+    conn.close();
+    throw mapError("Cannot read changes from store", error);
+  }
+
+  return batch(
+    db,
+    (changes) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = conn.transaction("changes", "readwrite");
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        try {
+          const store = tx.objectStore("changes");
+          for (const [key, val] of changes) {
+            if (val === undefined) store.delete(key);
+            else store.put(val, key);
+          }
+        } catch (error) {
+          // A synchronous put failure must roll back earlier operations too.
+          tx.abort();
+          reject(error);
+        }
+      }),
+    (error) => mapError("Cannot write changes to store", error),
+  );
 };
 
 /** Web Extension storage provider */
@@ -99,7 +88,7 @@ export const extension = async (
   db: DB.Database,
   name: string,
   area: "local" | "sync" | "managed",
-): Promise<Stream.Stream<StorageError>> => {
+): Promise<Persistence> => {
   // Map errors to a standard format
   const mapError = (message: string, err: unknown) =>
     new StorageError(`Extension[${area}]: ${name}: ${message}`, {
@@ -114,117 +103,133 @@ export const extension = async (
     }
   };
 
-  // Pull
-  await storageArea
-    .get()
-    .then((stored) => {
-      if (area === "sync") {
-        const decoded = decodeSyncStorage(stored, name);
-        decoded.entries.forEach(([key, value]) => DB.put(db, key, value));
-        publishUsage(stored);
-        return;
+  let incomplete = false;
+  try {
+    const stored = await storageArea.get();
+    if (area === "sync") {
+      const decoded = decodeSyncStorage(stored, name);
+      incomplete = decoded.incomplete;
+      decoded.entries.forEach(([key, value]) => DB.put(db, key, value));
+      publishUsage(stored);
+    } else {
+      for (const [key, value] of Object.entries(stored)) {
+        if (key.startsWith(`${name}/`))
+          DB.put(db, key.slice(name.length + 1), value);
       }
-
-      Object.keys(stored)
-        .filter((key) => key.startsWith(`${name}/`))
-        .forEach((key) =>
-          DB.put(db, key.substring(name.length + 1), stored[key]),
-        );
-    })
-    .catch((error) => {
-      throw mapError("Cannot read from storage", error);
-    });
-
-  // Push
-  const errors = Stream.init<StorageError>();
-  const handleError = (message: string) => (err: unknown) => {
-    Stream.publish(errors, mapError(message, err));
-  };
-
-  if (area === "sync") {
-    browser.storage.onChanged.addListener((_changes, changedArea) => {
-      if (changedArea !== "sync") return;
-      storageArea
-        .get()
-        .then(publishUsage)
-        .catch(handleError("Cannot read sync-storage usage"));
-    });
+    }
+  } catch (error) {
+    throw mapError("Cannot read from storage", error);
   }
 
-  let syncWriteQueue = Promise.resolve();
-  DB.listen(
+  // Only sync storage provides a fresh snapshot to compare before retrying.
+  const retries = new Map<string, { previous: unknown; value: unknown }>();
+  const cleanup = new Set<string>();
+  const persistence = batch(
     db,
-    batch((changes) => {
-      if (DEV) console.log("Storage: saving changes:", changes);
-
-      // TODO: test for both updates and deletes for the same key
-      // TODO: iterator helpers
-      const changesArray = Array.from(changes);
-
+    async (changes) => {
       if (area === "sync") {
-        syncWriteQueue = syncWriteQueue
-          .then(async () => {
-            const stored = await storageArea.get();
-            const currentChunkSets = decodeSyncStorage(stored, name).chunkSets;
-            const updates: Record<string, unknown> = {};
-            const deletes: string[] = [];
-            const changedKeys = new Set<string>();
-
-            for (const [key, val] of changesArray) {
-              changedKeys.add(key);
-              const previousChunkSet = currentChunkSets.get(key);
-
-              if (val === undefined) {
-                deletes.push(...syncChunkDeletes(name, key, previousChunkSet));
-                continue;
-              }
-
-              const encoded = encodeSyncValue(name, key, val, previousChunkSet);
-              Object.assign(updates, encoded.updates);
-              deletes.push(...encoded.deletes);
+        const stored = await storageArea.get();
+        // A committed replacement only needs its obsolete chunks removed.
+        if (cleanup.size) {
+          try {
+            const stale = syncOrphanChunkDeletes(stored, name, cleanup);
+            if (stale.length) {
+              await storageArea.remove(stale);
+              stale.forEach((key) => delete stored[key]);
             }
+            cleanup.clear();
+          } catch (error) {
+            // Old chunks can wait. The current edit still needs to be saved.
+            capture(mapError("Cannot remove stale sync chunks", error));
+          }
+        }
 
-            // Account for stale generations in cleanup and the final quota
-            // check.
-            deletes.push(...syncOrphanChunkDeletes(stored, name, changedKeys));
-            const deleteKeys = Array.from(new Set(deletes));
+        for (const [key, { previous, value }] of retries) {
+          if (
+            !changes.has(key) &&
+            JSON.stringify(stored[`${name}/${key}`]) ===
+              JSON.stringify(previous)
+          )
+            changes.set(key, value);
+        }
+        retries.clear();
+        const currentChunkSets = decodeSyncStorage(stored, name).chunkSets;
+        const updates: Record<string, unknown> = {};
+        const deletes: string[] = [];
+        const changedKeys = new Set<string>();
 
-            const predictedStorage = { ...stored };
-            for (const key of deleteKeys) delete predictedStorage[key];
-            Object.assign(predictedStorage, updates);
-            if (syncStorageBytes(predictedStorage) > SYNC_TOTAL_QUOTA_BYTES) {
-              throw new RangeError("Sync storage quota would be exceeded");
-            }
+        for (const [key, val] of changes) {
+          changedKeys.add(key);
+          const previousChunkSet = currentChunkSets.get(key);
 
-            const hasUpdates = Object.keys(updates).length > 0;
-            if (hasUpdates) {
-              // Preserve the previous value until its replacement is
-              // committed.
-              await storageArea.set(updates);
-            }
-            if (deleteKeys.length > 0) {
-              await storageArea.remove(deleteKeys);
-            }
+          if (val === undefined) {
+            deletes.push(...syncChunkDeletes(name, key, previousChunkSet));
+            continue;
+          }
 
-            const postWriteStorage = await storageArea.get();
-            const orphanedChunks = syncOrphanChunkDeletes(
-              postWriteStorage,
-              name,
-              changedKeys,
-            );
-            if (orphanedChunks.length > 0) {
-              await storageArea.remove(orphanedChunks);
-              const cleanedStorage = { ...postWriteStorage };
-              orphanedChunks.forEach((key) => delete cleanedStorage[key]);
-              publishUsage(cleanedStorage);
-            } else {
-              publishUsage(postWriteStorage);
+          const encoded = encodeSyncValue(name, key, val, previousChunkSet);
+          Object.assign(updates, encoded.updates);
+          deletes.push(...encoded.deletes);
+        }
+
+        // Account for stale generations in cleanup and the final quota
+        // check.
+        deletes.push(...syncOrphanChunkDeletes(stored, name, changedKeys));
+        const deleteKeys = Array.from(new Set(deletes));
+
+        const predictedStorage = { ...stored };
+        for (const key of deleteKeys) delete predictedStorage[key];
+        Object.assign(predictedStorage, updates);
+        if (syncStorageBytes(predictedStorage) > SYNC_TOTAL_QUOTA_BYTES) {
+          throw new RangeError("Sync storage quota would be exceeded");
+        }
+
+        try {
+          if (Object.keys(updates).length) {
+            await storageArea.set(updates);
+            // Never replay successful updates if the subsequent removal fails.
+            for (const [key, value] of changes) {
+              if (value !== undefined) changes.delete(key);
             }
-          })
-          .catch(handleError("Cannot write changes to storage"));
+          }
+          if (deleteKeys.length) await storageArea.remove(deleteKeys);
+        } catch (error) {
+          if (deleteKeys.length) changedKeys.forEach((key) => cleanup.add(key));
+          if (!(
+            error instanceof Error &&
+            /quota_bytes|QuotaExceededError/i.test(error.toString())
+          )) {
+            for (const [key, value] of changes) {
+              retries.set(key, { previous: stored[`${name}/${key}`], value });
+            }
+          }
+          throw error;
+        }
+
+        // A failed usage refresh must not replay a committed write.
+        try {
+          const postWriteStorage = await storageArea.get();
+          const orphanedChunks = syncOrphanChunkDeletes(
+            postWriteStorage,
+            name,
+            changedKeys,
+          );
+          if (orphanedChunks.length > 0) {
+            await storageArea.remove(orphanedChunks);
+            const cleanedStorage = { ...postWriteStorage };
+            orphanedChunks.forEach((key) => delete cleanedStorage[key]);
+            publishUsage(cleanedStorage);
+          } else {
+            publishUsage(postWriteStorage);
+          }
+        } catch (error) {
+          capture(mapError("Cannot refresh sync storage after saving", error));
+        }
+
         return;
       }
 
+      const changesArray = Array.from(changes);
       const updates = Object.fromEntries(
         changesArray
           .filter(([, val]) => val !== undefined)
@@ -234,43 +239,68 @@ export const extension = async (
         .filter(([, val]) => val === undefined)
         .map(([key]) => `${name}/${key}`);
 
-      storageArea
-        .set(updates)
-        .catch(handleError("Cannot write updates to storage"));
-      storageArea
-        .remove(deletes)
-        .catch(handleError("Cannot write deletes to storage"));
-    }, EXTENSION_SAVE_BATCH_TIMEOUT),
+      if (Object.keys(updates).length) await storageArea.set(updates);
+      if (deletes.length) await storageArea.remove(deletes);
+    },
+    (error) => mapError("Cannot write changes to storage", error),
+    EXTENSION_SAVE_BATCH_TIMEOUT,
   );
 
-  return errors;
+  if (area === "sync") {
+    browser.storage.onChanged.addListener((_changes, changedArea) => {
+      if (changedArea !== "sync") return;
+      storageArea
+        .get()
+        .then(publishUsage)
+        .catch((error) =>
+          capture(mapError("Cannot read sync-storage usage", error)),
+        );
+    });
+  }
+  return { ...persistence, incomplete };
 };
 
 const batch = (
-  flush: (batch: Iterable<DB.Change>) => void,
+  db: DB.Database,
+  write: (changes: Map<string, unknown>) => Promise<void>,
+  mapError: (error: unknown) => StorageError,
   timeout = 0,
-): DB.Listener => {
-  const changes = new Map();
-  let timer: ReturnType<typeof setTimeout> | null = null;
+): Persistence => {
+  const errors = Stream.init<StorageError>();
+  const pending = new Map<string, unknown>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let writing: Promise<boolean> | undefined;
 
-  const run = () => {
-    flush(changes);
-    changes.clear();
-    timer = null;
+  const flush: Persistence["flush"] = async () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    while (writing) await writing;
+    if (!pending.size) return true;
+
+    const changes = new Map(pending);
+    pending.clear();
+    writing = write(changes)
+      .then(
+        () => true,
+        (error) => {
+          Stream.publish(errors, mapError(error));
+          return false;
+        },
+      )
+      .finally(() => {
+        writing = undefined;
+      });
+    return writing;
   };
 
-  // If there are pending changes on browser close, flush immediately
-  window.addEventListener("beforeunload", () => {
-    if (timer) {
-      clearTimeout(timer);
-      run();
-    }
+  DB.listen(db, ([key, value]) => {
+    pending.set(key, value);
+    timer ??= setTimeout(flush, timeout);
   });
-
-  return ([key, val]) => {
-    changes.set(key, val);
-    if (!timer) timer = setTimeout(run, timeout);
-  };
+  window.addEventListener("beforeunload", () => {
+    if (timer !== undefined) void flush();
+  });
+  return { errors, flush };
 };
 
 /** Storage Error */

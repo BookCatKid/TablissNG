@@ -24,6 +24,7 @@ export interface SyncChunkSet {
 }
 
 export interface DecodedSyncStorage {
+  incomplete: boolean;
   entries: Array<[string, unknown]>;
   chunkSets: Map<string, SyncChunkSet>;
 }
@@ -315,6 +316,7 @@ export const decodeSyncStorage = (
   const chunkPrefix = `${prefix}${CHUNK_NAMESPACE}/`;
   const entries: Array<[string, unknown]> = [];
   const chunkSets = new Map<string, SyncChunkSet>();
+  let incomplete = false;
 
   for (const [keyInStorage, value] of Object.entries(stored)) {
     if (
@@ -330,7 +332,10 @@ export const decodeSyncStorage = (
       continue;
     }
     if (!isChunkManifest(value)) {
-      if (isChunkStorageMarker(value)) continue;
+      if (isChunkStorageMarker(value)) {
+        incomplete = true;
+        continue;
+      }
       entries.push([key, value]);
       continue;
     }
@@ -352,16 +357,19 @@ export const decodeSyncStorage = (
       chunks.push(chunk);
     }
 
-    if (chunks.length !== value.chunks) continue;
+    if (chunks.length !== value.chunks) {
+      incomplete = true;
+      continue;
+    }
 
     try {
       entries.push([key, JSON.parse(chunks.join(""))]);
     } catch {
-      // Keep unrelated sync values available when one chunk set is corrupt.
+      incomplete = true;
     }
   }
 
-  return { entries, chunkSets };
+  return { entries, chunkSets, incomplete };
 };
 
 export const syncChunkDeletes = (

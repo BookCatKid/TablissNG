@@ -102,7 +102,7 @@ const Root: FC = () => {
     const subscriptions = Promise.all([
       // Config database
       dbStorage
-        .then((errors) =>
+        .then(({ errors }) =>
           Stream.subscribe(
             errors,
             handleError(
@@ -121,7 +121,7 @@ const Root: FC = () => {
         ),
       // Cache database
       cacheStorage
-        .then((errors) =>
+        .then(({ errors }) =>
           Stream.subscribe(
             errors,
             handleError(intl.formatMessage(messages.saveCacheWarning), false),
