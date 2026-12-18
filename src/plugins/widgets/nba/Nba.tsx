@@ -4,6 +4,7 @@ import { type FC, useLayoutEffect, useRef, useState } from "react";
 import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
+import { capture } from "../../../errorHandler";
 import { useCachedEffect, usePageVisible } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
 import { getCurrentGames, getExpiry } from "./api";
@@ -96,7 +97,7 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
           setFailedAt(null);
         })
         .catch((error: unknown) => {
-          console.warn("Couldn't load NBA scores:", error);
+          capture(error);
           setFailedAt(Date.now());
         })
         .finally(() => {

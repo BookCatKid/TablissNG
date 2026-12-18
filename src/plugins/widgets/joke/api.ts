@@ -1,4 +1,5 @@
-import { JokeAPICategory, JokeAPIResponse } from "./types";
+import { capture } from "../../../errorHandler";
+import { isJokeError, JokeAPICategory, JokeAPIResponse } from "./types";
 
 const url = "https://v2.jokeapi.dev/joke";
 
@@ -12,7 +13,14 @@ export async function getJoke(categories: JokeAPICategory[], locale: string) {
     // This is to comply with content policies (i.e. Hate speech) for all platforms.
     `${url}/${categoriesUrlParameter}?${safeModeUrlParameter}&${languageUrlParameter}`,
   );
-  const body: JokeAPIResponse = await res.json();
+  const body: JokeAPIResponse = JSON.parse(await res.text());
+  if (!res.ok || (isJokeError(body) && body.internalError)) {
+    capture(
+      new Error(
+        `Joke request failed: ${isJokeError(body) ? body.code : res.status}`,
+      ),
+    );
+  }
 
   return {
     ...body,

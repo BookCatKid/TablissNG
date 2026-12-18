@@ -4,6 +4,7 @@ import type { FC } from "react";
 import { useEffect } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
+import { capture } from "../../../errorHandler";
 import { useCachedEffect, useTime } from "../../../hooks";
 import { Icon } from "../../../icons";
 import { HOURS } from "../../../utils";
@@ -65,9 +66,7 @@ const Weather: FC<Props> = ({
             setData({ ...data, ...coords });
           }
         })
-        .catch((err) => {
-          console.error(err);
-        });
+        .catch(capture);
     }
   }, [data.autoUpdate, data.latitude, data.longitude]);
 

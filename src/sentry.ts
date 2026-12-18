@@ -36,14 +36,26 @@ const buffer: ErrorLogEntry[] = [];
 const reportingEnabled = (): boolean =>
   DB.get(db, "crashReportingEnabled") !== false;
 
-const toError = (entry: ErrorLogEntry): Error => {
-  if (entry.raw instanceof Error) return entry.raw;
-  const error = new Error(entry.message);
-  if (entry.stack) error.stack = entry.stack;
-  return error;
-};
+const toError = (entry: ErrorLogEntry): Error =>
+  entry.raw instanceof Error ? entry.raw : new Error(entry.message);
+
+// Exception text can include user-configured endpoints and credentials.
+const redact = (text: string) =>
+  text
+    .replace(/\b[a-z][\w+.-]*:\/\/[^\s"'<>]+/gi, "[URL]")
+    .replace(/\b(Basic|Bearer)\s+[a-z0-9._~+/-]+=*/gi, "$1 [redacted]")
+    .replace(
+      /\b(authorization|(?:refresh|access|auth|github)?[_-]?token|api[_-]?key|password)["']?\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;]+)/gi,
+      "$1 [redacted]",
+    );
 
 const scrub = (event: ErrorEvent): ErrorEvent => {
+  if (event.message) event.message = redact(event.message);
+  for (const exception of event.exception?.values ?? []) {
+    // JSON parser messages can include part of the response body.
+    if (exception.type === "SyntaxError") exception.value = "Syntax error";
+    else if (exception.value) exception.value = redact(exception.value);
+  }
   delete event.user;
   delete event.request;
   delete event.breadcrumbs;
@@ -129,6 +141,21 @@ export const initSentry = (): void => {
   if (!SENTRY_DSN || DEV) return;
 
   onError((entry) => {
+    const error = entry.raw;
+    if (
+      error instanceof Error &&
+      (error.name === "AbortError" ||
+        error.name === "NotAllowedError" ||
+        /^(?:the user (?:denied|cancelled|canceled)|permission denied|user denied)/i.test(
+          error.message,
+        ) ||
+        (globalThis.navigator?.onLine === false &&
+          error instanceof TypeError &&
+          /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(
+            error.message,
+          )))
+    )
+      return;
     if (scope) {
       scope.captureException(toError(entry));
     } else if (!storageReady && buffer.length < MAX_BUFFERED_ERRORS) {
@@ -140,12 +167,15 @@ export const initSentry = (): void => {
   dbStorage.then(
     () => {
       storageReady = true;
+      if (!reportingEnabled()) buffer.length = 0;
       syncClient();
       DB.listen(db, ([key]) => {
         if (key === "crashReportingEnabled") syncClient();
       });
     },
     () => {
+      buffer.length = 0;
+      storageReady = true;
       // Settings storage failed to open — report nothing this session.
     },
   );
