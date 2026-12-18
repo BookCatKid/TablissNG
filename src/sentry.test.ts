@@ -125,7 +125,7 @@ test("beforeSend strips personal data and honours opt-out", async () => {
     ],
   };
   const scrubbed = beforeSend({
-    debug_meta: debugMeta,
+    debug_meta: structuredClone(debugMeta),
     user: { ip_address: "1.2.3.4" },
     request: { url: "https://example.com/?secret=1", headers: {} },
     breadcrumbs: [{ message: "clicked" }],

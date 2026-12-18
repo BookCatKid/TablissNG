@@ -14,21 +14,28 @@ const GH_HEADERS = {
 
 async function run() {
   try {
+    const prebuilt = process.argv.includes("--prebuilt");
     const missing = [];
     if (!process.env.GITHUB_TOKEN) missing.push("GITHUB_TOKEN");
     if (!process.env.WEB_EXT_API_KEY) missing.push("WEB_EXT_API_KEY");
     if (!process.env.WEB_EXT_API_SECRET) missing.push("WEB_EXT_API_SECRET");
-    if (!process.env.GIPHY_API_KEY?.trim()) missing.push("GIPHY_API_KEY");
-    if (!process.env.UNSPLASH_API_KEY?.trim()) missing.push("UNSPLASH_API_KEY");
-    if (!process.env.TRELLO_API_KEY?.trim()) missing.push("TRELLO_API_KEY");
-    if (!process.env.SENTRY_DSN?.trim()) missing.push("SENTRY_DSN");
+    if (!prebuilt) {
+      if (!process.env.GIPHY_API_KEY?.trim()) missing.push("GIPHY_API_KEY");
+      if (!process.env.UNSPLASH_API_KEY?.trim())
+        missing.push("UNSPLASH_API_KEY");
+      if (!process.env.TRELLO_API_KEY?.trim()) missing.push("TRELLO_API_KEY");
+      if (!process.env.SENTRY_DSN?.trim()) missing.push("SENTRY_DSN");
+    }
 
     if (missing.length > 0) {
       throw new Error(`Missing secrets: ${missing.join(", ")}`);
     }
 
-    console.log("Running tests...");
-    execSync("pnpm run test", { stdio: "inherit" });
+    if (!prebuilt) {
+      console.log("Running tests...");
+      execSync("pnpm run test", { stdio: "inherit" });
+      execSync("pnpm run sentry:sourcemaps firefox", { stdio: "inherit" });
+    }
 
     const pkg = JSON.parse(await fs.readFile("./package.json", "utf-8"));
     const baseVer = pkg.version;
@@ -49,8 +56,7 @@ async function run() {
     const version = `${baseVer}.${patch}`;
     console.log(`Version: ${version}`);
 
-    console.log("Building and signing...");
-    execSync("pnpm run sentry:sourcemaps firefox", { stdio: "inherit" });
+    console.log("Signing...");
 
     // Honestly no idea if this even works
     const manifestPath = "./dist/firefox/manifest.json";

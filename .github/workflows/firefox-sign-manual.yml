@@ -22,14 +22,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run Firefox Signing Script
-        run: pnpm run sign:firefox
+      - name: Run tests
+        run: pnpm run test
+
+      - name: Build Firefox
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WEB_EXT_API_KEY: ${{ secrets.AMO_ISSUER }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_SECRET }}
           GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
           UNSPLASH_API_KEY: ${{ secrets.UNSPLASH_API_KEY }}
           TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_SOURCEMAPS: "1"
+        run: |
+          for secret in GIPHY_API_KEY UNSPLASH_API_KEY TRELLO_API_KEY SENTRY_DSN; do
+            if [[ "${!secret}" =~ ^[[:space:]]*$ ]]; then
+              echo "::error::Missing required build secret: $secret"
+              exit 1
+            fi
+          done
+          pnpm run build:firefox
+
+      - name: Upload Sentry source maps
+        run: pnpm run sentry:sourcemaps firefox --no-build
+        env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+      - name: Run Firefox Signing Script
+        run: pnpm run sign:firefox --prebuilt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WEB_EXT_API_KEY: ${{ secrets.AMO_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_SECRET }}
