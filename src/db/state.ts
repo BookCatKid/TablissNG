@@ -183,6 +183,7 @@ export const dbStorage =
     ? Storage.indexeddb(db, "tabliss/config")
     : Storage.extension(db, "tabliss/config", "sync");
 
+// Firefox extension pages cannot use IndexedDB in private browsing mode.
 export const cacheStorage =
   BUILD_TARGET === "firefox"
     ? Storage.extension(cache, "tabliss/cache", "local")
