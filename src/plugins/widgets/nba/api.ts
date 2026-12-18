@@ -1,20 +1,13 @@
-// Scores come from ESPN's public (undocumented) scoreboard API. It needs no
-// key and allows cross-origin requests. Everything ESPN-specific lives in this
-// file, so switching sources later only means changing it.
-
 import { MINUTES, SECONDS } from "../../../utils";
 import { API } from "../../types";
 import { Cache, CACHE_VERSION, Game, GamePhase, Team } from "./types";
 
+// ESPN’s scoreboard API is undocumented.
 export const SCOREBOARD_URL =
   "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
 
 const EXPIRE_IN = 1 * MINUTES;
-// ESPN caches the scoreboard for only a few seconds, so live scores can be
-// fetched often without asking for data that has not changed yet.
 const LIVE_EXPIRE_IN = 15 * SECONDS;
-// A request that never answers would hold back every later refresh, so give
-// up on it in time to show the failure and retry.
 const TIMEOUT = 10 * SECONDS;
 
 type EspnCompetitor = {
@@ -56,7 +49,6 @@ function getPhase(status: EspnStatus | undefined): GamePhase {
   }
 }
 
-/** A string field, or "" if ESPN sent something else (it is rendered as text). */
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -86,8 +78,6 @@ function toGame(event: EspnEvent | null): Game | null {
   return {
     id: String(event.id ?? ""),
     startTime,
-    // The start time is only shown before tip-off. Without a readable one,
-    // show ESPN's own status text instead.
     phase:
       phase === "scheduled" && Number.isNaN(Date.parse(startTime))
         ? "other"
@@ -100,10 +90,6 @@ function toGame(event: EspnEvent | null): Game | null {
   };
 }
 
-/**
- * Map an ESPN scoreboard response to games. Throws if it is not one, or if
- * none of its events can be read (a format change, not a day without games).
- */
 export function parseScoreboard(json: unknown): Game[] {
   const events = (json as { events?: unknown } | null)?.events;
   if (!Array.isArray(events)) {
@@ -112,6 +98,7 @@ export function parseScoreboard(json: unknown): Game[] {
   const games = (events as EspnEvent[])
     .map(toGame)
     .filter((game): game is Game => game !== null);
+  // A schema change could make every event unreadable on a busy day.
   if (events.length > 0 && games.length === 0) {
     throw new Error("Unreadable ESPN scoreboard events");
   }
@@ -135,7 +122,6 @@ export async function getCurrentGames(loader: API["loader"]): Promise<Cache> {
   }
 }
 
-/** The stored cache, unless it is missing or from an older widget version. */
 export function readCache(cache: unknown): Cache | undefined {
   if (
     typeof cache === "object" &&
@@ -148,11 +134,6 @@ export function readCache(cache: unknown): Cache | undefined {
   return undefined;
 }
 
-/**
- * When to fetch next: now if nothing is loaded; 15 seconds after the last
- * fetch while a shown game is in progress (`live`), otherwise a minute; and
- * a minute after a failure, so a failing source is not asked every 15 seconds.
- */
 export function getExpiry(
   cache: Cache | undefined,
   failedAt: number | null,

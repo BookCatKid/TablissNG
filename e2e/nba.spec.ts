@@ -36,7 +36,6 @@ async function addNbaWidget(page: Page) {
   await closeSettings(page);
 }
 
-/** Add the widget with the given teams and options ticked in its settings. */
 async function addFilteredNbaWidget(
   page: Page,
   { teams = [], onlyLive = false }: { teams?: string[]; onlyLive?: boolean },
@@ -163,7 +162,6 @@ test.describe("NBA Scores widget", () => {
   test("gives up on a request that gets no answer", async ({ page }) => {
     await page.clock.install();
     let requested = 0;
-    // Never answer, so only the widget's own time limit can end the request.
     await page.route(SCOREBOARD_API, () => {
       requested += 1;
     });
@@ -266,14 +264,12 @@ test.describe("NBA Scores widget", () => {
         settings.getByLabel("Boston Celtics").locator(".."),
       );
 
-      // Smaller and in the secondary text colour, like other settings hints.
       expect(hint.size).toBeLessThan(team.size);
       expect(hint.color).not.toBe(team.color);
     });
   });
 
   test.describe("refresh", () => {
-    /** Serve the fixture, then later responses from `next`; counts requests. */
     async function serveScoreboard(page: Page, first: unknown, next = first) {
       const served = { count: 0 };
       await page.route(SCOREBOARD_API, (route) => {
@@ -288,7 +284,6 @@ test.describe("NBA Scores widget", () => {
     }) => {
       await page.clock.install();
       const later = structuredClone(scoreboard);
-      // Game 2 is OKC (home, 78) v LAL, in progress.
       later.events[1].competitions[0].competitors[0].score = "80";
       const served = await serveScoreboard(page, scoreboard, later);
       await addNbaWidget(page);
@@ -321,7 +316,6 @@ test.describe("NBA Scores widget", () => {
     }) => {
       await page.clock.install();
       const served = await serveScoreboard(page, scoreboard);
-      // Boston's game is final; other games in the fixture are in progress.
       await addFilteredNbaWidget(page, { teams: ["Boston Celtics"] });
       await expect(page.locator(".nba-game")).toHaveCount(1);
       const before = served.count;
@@ -336,7 +330,6 @@ test.describe("NBA Scores widget", () => {
     }) => {
       await page.clock.install();
       const later = structuredClone(scoreboard);
-      // Game 2 is OKC (home, 78) v LAL, in progress.
       later.events[1].competitions[0].competitors[0].score = "80";
       let hold = false;
       const held: Route[] = [];
@@ -346,7 +339,6 @@ test.describe("NBA Scores widget", () => {
         if (hold) held.push(route);
         else return fulfillJson(route, scoreboard);
       });
-      // Boston's game is final, so the widget checks once a minute.
       await addFilteredNbaWidget(page, { teams: ["Boston Celtics"] });
       await expect(page.locator(".nba-game")).toHaveCount(1);
       const before = served.count;
@@ -355,8 +347,7 @@ test.describe("NBA Scores widget", () => {
       await page.clock.fastForward(60_001);
       await expect.poll(() => held.length).toBe(1);
 
-      // Showing every game puts live ones on screen, which moves the next
-      // refresh to 15 seconds after the last one: already past.
+      // Including live games makes the shorter refresh interval already overdue.
       await openSettings(page);
       await expandWidgetSettings(page, "NBA Scores");
       const settings = widgetSettingsFieldset(page, "NBA Scores");
@@ -367,12 +358,10 @@ test.describe("NBA Scores widget", () => {
       await page.waitForTimeout(500);
       expect(served.count).toBe(before + 1);
 
-      // The refresh that was loading still lands.
       await fulfillJson(held[0], later);
       await expect(game(page, "OKC - LAL")).toContainText("80");
     });
 
-    /** Pretend the tab was switched away from (or back to). */
     async function setTabHidden(page: Page, hidden: boolean) {
       await page.evaluate((hidden) => {
         Object.defineProperty(document, "visibilityState", {
@@ -400,7 +389,6 @@ test.describe("NBA Scores widget", () => {
     }) => {
       await page.clock.install();
       const later = structuredClone(scoreboard);
-      // Game 2 is OKC (home, 78) v LAL, in progress.
       later.events[1].competitions[0].competitors[0].score = "80";
       const served = await serveScoreboard(page, scoreboard, later);
       await addNbaWidget(page);

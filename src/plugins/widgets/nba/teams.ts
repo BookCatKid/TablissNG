@@ -1,8 +1,4 @@
-// The teams offered in the widget's team filter: ESPN team ids and names, as
-// listed by ESPN's teams endpoint
-// (site.api.espn.com/apis/site/v2/sports/basketball/nba/teams) on 2026-12-06.
-// Sorted by name. Team names are proper nouns and are not translated.
-
+// https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams
 export const TEAMS: readonly { id: string; name: string }[] = [
   { id: "1", name: "Atlanta Hawks" },
   { id: "2", name: "Boston Celtics" },

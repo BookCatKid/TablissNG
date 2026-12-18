@@ -1,7 +1,7 @@
 import "./Nba.sass";
 
 import { type FC, useRef, useState } from "react";
-import { FormattedMessage, useIntl } from "react-intl";
+import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
 import { useCachedEffect, usePageVisible } from "../../../hooks";
@@ -9,15 +9,11 @@ import { useValue } from "../../../lib/db/react";
 import { getCurrentGames, getExpiry, readCache } from "./api";
 import { getPeriod } from "./getPeriod";
 import { messages } from "./messages";
-import { defaultData, Game, GamePhase, Props } from "./types";
-import { getView, isInProgress } from "./view";
+import { defaultData, Game, Props } from "./types";
 
-const PHASES_WITH_SCORE: GamePhase[] = [
-  "live",
-  "halftime",
-  "endOfPeriod",
-  "final",
-];
+function isInProgress({ phase }: Game) {
+  return phase === "live" || phase === "halftime" || phase === "endOfPeriod";
+}
 
 const NbaGame: FC<{
   game: Game;
@@ -42,7 +38,7 @@ const NbaGame: FC<{
         )}
       </div>
       <div className="score">
-        {PHASES_WITH_SCORE.includes(game.phase) ? (
+        {isInProgress(game) || game.phase === "final" ? (
           <span>
             {game.home.score} {game.away.score}
           </span>
@@ -61,21 +57,21 @@ const Nba: FC<Props> = ({
   const timeZone = useValue(db, "timeZone");
   const cache = readCache(storedCache);
   const [failedAt, setFailedAt] = useState<number | null>(null);
-  // A failed refresh keeps showing cached games, but never an unconfirmed
-  // empty line: the cached list may be from another time.
-  const view = getView(cache, data, failedAt !== null);
-  // Refresh faster while a game the widget shows is being played.
-  const live = view.kind === "games" && view.games.some(isInProgress);
-  // Do not refresh in a tab nobody is looking at; once it is shown again, the
-  // overdue refresh runs straight away.
   const visible = usePageVisible();
-  // One refresh at a time. A second one, started when a settings change moves
-  // the next refresh earlier, could finish first and then be overwritten by
-  // the older one. The refresh in progress sets the next time anyway.
   const refreshingRef = useRef(false);
+  const { teams = [], onlyLive } = data;
+  const games = (cache?.games ?? []).filter(
+    (game) =>
+      (!teams.length ||
+        teams.includes(game.home.id) ||
+        teams.includes(game.away.id)) &&
+      (!onlyLive || isInProgress(game)),
+  );
+  const live = games.some(isInProgress);
 
   useCachedEffect(
     () => {
+      // Changing filters can trigger a refresh while the previous request is pending.
       if (refreshingRef.current) return;
       refreshingRef.current = true;
       getCurrentGames(loader)
@@ -96,8 +92,8 @@ const Nba: FC<Props> = ({
   );
 
   let content;
-  if (view.kind === "games") {
-    content = view.games.map((game) => (
+  if (games.length) {
+    content = games.map((game) => (
       <NbaGame
         key={game.id}
         game={game}
@@ -105,8 +101,17 @@ const Nba: FC<Props> = ({
         timeZone={timeZone}
       />
     ));
-  } else if (view.kind === "empty") {
-    content = <FormattedMessage {...messages[view.message]} />;
+  } else if (failedAt !== null) {
+    // A stale empty list cannot confirm that there are no games today.
+    content = <FormattedMessage {...messages.loadFailed} />;
+  } else if (cache) {
+    let message: MessageDescriptor = messages.noGames;
+    if (cache.games.length && teams.length) {
+      message = onlyLive ? messages.noLiveTeamGames : messages.noTeamGames;
+    } else if (cache.games.length && onlyLive) {
+      message = messages.noLiveGames;
+    }
+    content = <FormattedMessage {...message} />;
   }
 
   return <div className="nba-container">{content}</div>;
