@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { capture } from "../errorHandler";
+
 const DEFAULT_RESET_DELAY = 2000;
 
 /**
@@ -43,7 +45,7 @@ export function useClipboard(resetDelay = DEFAULT_RESET_DELAY) {
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => setCopied(false), resetDelay);
       } catch (err) {
-        console.error("Failed to copy to clipboard:", err);
+        capture(err);
         setCopied(false);
         setError(true);
         if (errorTimerRef.current) clearTimeout(errorTimerRef.current);

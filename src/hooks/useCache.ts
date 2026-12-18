@@ -119,13 +119,18 @@ export function useRotatingCache<T>(
   const boot = useRef(true);
   const cursor = useMemo(() => {
     if (!isValidCache) return 0;
+    if (cache.items.length === 0 && (!cache.rotated || !timeout)) {
+      // The first fetched item is already new for this tab.
+      boot.current = false;
+      return 0;
+    }
 
     if (
       (timeout === 0 && boot.current) ||
       (timeout !== 0 && time > cache.rotated + timeout)
     ) {
       const cursor =
-        sortOrder === "random"
+        sortOrder === "random" && cache.items.length
           ? Math.floor(Math.random() * cache.items.length)
           : cache.cursor + 1;
       setCache({ ...cache, cursor, rotated: Date.now() });
@@ -144,29 +149,37 @@ export function useRotatingCache<T>(
       cursor >= cache.items.length - 1
     ) {
       // fetch more; preserve up to the last 10 existing items
-      fetch().then((items) => {
-        if (items.length === 0) {
-          return;
-        }
-        const preserved = cache.items.slice(-10);
-        const newItems = [...preserved, ...items];
-        // place cursor on the last preserved item so the next rotation moves into new items
-        const newCursor = Math.max(0, preserved.length - 1);
-        setCache({
-          ...cache,
-          items: newItems,
-          cursor: newCursor,
-        });
-      });
+      fetch()
+        .then((items) => {
+          if (items.length === 0) {
+            return;
+          }
+          const preserved = cache.items.slice(-10);
+          const newItems = [...preserved, ...items];
+          // place cursor on the last preserved item so the next rotation moves into new items
+          const newCursor = Math.max(0, preserved.length - 1);
+          setCache({
+            ...cache,
+            items: newItems,
+            cursor: newCursor,
+          });
+        })
+        .catch(capture);
     }
   }, [cursor]);
 
   // Refresh of deps change
   useEffect(() => {
     if (!isValidCache || !areDepsEqual(deps, cache?.deps ?? [])) {
-      fetch().then((items) =>
-        setCache({ items, cursor: 0, rotated: Date.now(), deps }),
-      );
+      fetch()
+        .then((items) =>
+          setCache({ items, cursor: 0, rotated: Date.now(), deps }),
+        )
+        .catch((error) => {
+          capture(error);
+          if (!isValidCache && timeout > 0)
+            setCache({ items: [], cursor: 0, rotated: Date.now(), deps });
+        });
     }
   }, [cache?.deps, ...deps]);
 

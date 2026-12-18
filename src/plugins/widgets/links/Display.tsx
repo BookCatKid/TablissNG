@@ -1,6 +1,7 @@
 import { type FC, type MouseEvent, useMemo } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
+import { capture } from "../../../errorHandler";
 import { isSpecialUrl, normalizeUrl } from "../../../utils";
 import { CustomImage } from "./components/CustomImage";
 import { CustomSvg } from "./components/CustomSvg";
@@ -97,7 +98,7 @@ export const Display: FC<Props> = ({
           });
         }
       } catch (error) {
-        console.error(error);
+        capture(error);
       }
     }
 
@@ -145,9 +146,6 @@ export const Display: FC<Props> = ({
         }
 
         if (iconConfig.type === "custom_svg") {
-          console.error(
-            `Expected cached icon ${iconConfig.cacheKey} to be svg, but found ${cachedItem.type}. Icon will not render.`,
-          );
           return null;
         }
 

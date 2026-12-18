@@ -1,6 +1,7 @@
 import { FC, useEffect, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
+import { capture } from "../../../errorHandler";
 import { engines } from "./engines";
 import { messages } from "./Search";
 import { defaultData, Props, SEARCH_ENGINE_CUSTOM, SearchStyle } from "./types";
@@ -37,7 +38,7 @@ const SearchSettings: FC<Props> = ({ data = defaultData, setData }) => {
             });
           }
         })
-        .catch(() => {});
+        .catch(capture);
     };
 
     check();

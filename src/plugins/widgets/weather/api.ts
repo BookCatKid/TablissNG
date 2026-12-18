@@ -59,20 +59,16 @@ export function requestLocation(): Promise<Coordinates> {
 export async function geocodeLocation(
   query: string,
 ): Promise<Coordinates | undefined> {
-  try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${query}&count=1`;
-    const res = await fetch(url);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (!data?.results?.[0]) return;
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Geocoding request failed: ${res.status}`);
+  const data = await res.json();
+  if (!data?.results?.[0]) return;
 
-    return {
-      latitude: round(data.results[0].latitude),
-      longitude: round(data.results[0].longitude),
-    };
-  } catch {
-    return;
-  }
+  return {
+    latitude: round(data.results[0].latitude),
+    longitude: round(data.results[0].longitude),
+  };
 }
 
 function round(x: number, precision = 4): number {

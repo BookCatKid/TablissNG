@@ -2,6 +2,7 @@ import "./Bing.sass";
 
 import { type FC, useEffect, useRef, useState } from "react";
 
+import { capture } from "../../../errorHandler";
 import BaseBackground from "../base/BaseBackground";
 import { getImage } from "./api";
 import { defaultData, Props } from "./types";
@@ -11,12 +12,19 @@ const Bing: FC<Props> = ({ cache, data = defaultData, loader, setCache }) => {
   const mounted = useRef(false);
 
   useEffect(() => {
-    const imagePromise = getImage(data, loader);
-    imagePromise.then(setCache).catch(() => {});
-    if (mounted.current || !image) {
-      imagePromise.then(setImage).catch(() => {});
-    }
+    const display = mounted.current || !image;
     mounted.current = true;
+    let active = true;
+    getImage(data, loader)
+      .then((next) => {
+        if (!active) return;
+        setCache(next);
+        if (display) setImage(next);
+      })
+      .catch(capture);
+    return () => {
+      active = false;
+    };
   }, [data.locale, data.date, data.customDate]);
 
   const leftInfo = image?.title

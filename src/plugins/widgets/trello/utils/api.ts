@@ -1,3 +1,4 @@
+import { capture } from "../../../../errorHandler";
 import {
   Board,
   Card,
@@ -11,8 +12,11 @@ import {
   TrelloSession,
 } from "../types";
 
-// TODO add pagination for boards and list fetches
-// Potentially infinite scroll
+function succeeded(response: Response) {
+  if (!response.ok)
+    capture(new Error(`Trello request failed: ${response.status}`));
+  return response.ok;
+}
 
 // TODO add pagination for boards and list fetches
 // Potentially infinite scroll
@@ -29,7 +33,7 @@ const trelloFetch = async <TResponse, TData>(
   const url = `https://api.trello.com/1/${path}?key=${TRELLO_API_KEY}&token=${session.accessToken}`;
   const response = await fetch(url);
 
-  if (!response.ok) {
+  if (!succeeded(response)) {
     return null;
   }
 
@@ -166,17 +170,7 @@ export const moveCardToList = async (
   });
 
   if (!response.ok) {
-    console.error("TRELLO moveCardToList: non-ok response from Trello", {
-      cardId,
-      listId,
-      insertIndex,
-      status: response.status,
-      statusText: response.statusText,
-    });
-
-    throw new Error(
-      `Failed to move Trello card ${cardId} to list ${listId} (status ${response.status} ${response.statusText})`,
-    );
+    throw new Error(`Trello move failed: ${response.status}`);
   }
 
   return true;
@@ -199,7 +193,7 @@ export const addCardToList = async (
     }),
   });
 
-  if (response.ok) {
+  if (succeeded(response)) {
     const data = await response.json();
     return data.id;
   }
@@ -220,7 +214,7 @@ export const updateCardName = async (
       token: session.accessToken,
     }),
   });
-  return response.ok;
+  return succeeded(response);
 };
 
 export const deleteCard = async (
@@ -235,7 +229,7 @@ export const deleteCard = async (
       token: session.accessToken,
     }),
   });
-  return response.ok;
+  return succeeded(response);
 };
 
 export const addOrRemoveLabel = async (
@@ -253,7 +247,7 @@ export const addOrRemoveLabel = async (
           method: "POST",
         },
       );
-      return response.ok;
+      return succeeded(response);
     case "REMOVE":
       response = await fetch(
         `https://api.trello.com/1/cards/${cardId}/idLabels/${labelId}?key=${TRELLO_API_KEY}&token=${session.accessToken}`,
@@ -261,6 +255,6 @@ export const addOrRemoveLabel = async (
           method: "DELETE",
         },
       );
-      return response.ok;
+      return succeeded(response);
   }
 };

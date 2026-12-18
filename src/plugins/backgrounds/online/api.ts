@@ -19,12 +19,11 @@ export async function fetchImages(
   loader.push();
   try {
     const response = await fetch(url.trim());
-    if (!response.ok) return [];
+    if (!response.ok)
+      throw new Error(`Online background request failed: ${response.status}`);
 
     const imageUrl = getStringAtPath(await response.json(), jsonPath);
     return imageUrl ? [{ url: imageUrl }] : [];
-  } catch {
-    return [];
   } finally {
     loader.pop();
   }

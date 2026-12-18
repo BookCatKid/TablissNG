@@ -3,6 +3,7 @@ import "./Trello.sass";
 import { FC, useCallback, useEffect, useMemo, useRef } from "react";
 import { FormattedMessage } from "react-intl";
 
+import { capture } from "../../../errorHandler";
 import useAuth from "../../../hooks/useAuth";
 import { useFreshReducer } from "../../../hooks/useFreshReducer";
 import { useSelectedBoard } from "./hooks/useSelectedBoard";
@@ -102,9 +103,7 @@ const Trello: FC<Props> = ({
 
         receivedToListCards(fetchResults);
       } catch (error: unknown) {
-        if (error instanceof Error && error.name !== "AbortError") {
-          console.error(`TRELLO ${error.message}`);
-        }
+        if (!controller.signal.aborted) capture(error);
       }
     };
 
