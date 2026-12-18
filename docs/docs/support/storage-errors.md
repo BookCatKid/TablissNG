@@ -4,9 +4,17 @@ sidebar_position: 2
 description: Troubleshoot storage and cache errors in TablissNG. Learn how to fix issues caused by private browsing, disk space, or corrupt browser profiles.
 ---
 
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
 # Storage & Cache Errors
 
 TablissNG is unable to load or save settings. This is most commonly caused by private browsing mode, but permissions, disk space, or a corrupt browser profile can also cause issues.
+
+## Couldn’t restore all data
+
+If an older tab is blocking the upgrade, close the other TablissNG tabs and reload this one. Leave your browser storage intact so TablissNG can retry the upgrade with your saved settings and uploads.
+
+<img src={useBaseUrl("/img/screenshots/support/migration-error.png")} alt="Migration warning when an older tab blocks access to uploaded backgrounds" width="500" />
 
 ## Storage Error
 

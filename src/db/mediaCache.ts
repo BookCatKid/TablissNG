@@ -27,7 +27,7 @@ export function isMediaCache(value: unknown, allowEmpty = false): boolean {
 }
 
 /** Remember the local upload collection without moving files or changing sync. */
-export async function migrateMediaCache(): Promise<void> {
+export async function migrateMediaCache(allowFallback = true): Promise<void> {
   const background = DB.get(db, "background");
   const settings = Object.fromEntries(DB.prefix(db, ""));
   const preferredId =
@@ -46,7 +46,7 @@ export async function migrateMediaCache(): Promise<void> {
     );
     // A failed legacy migration may be retried on the next visit. Do not
     // permanently select an empty fallback before its files can be loaded.
-    if (!existing) return;
+    if (!existing || (!allowFallback && existing[0] !== preferredId)) return;
     candidate = existing[0];
   }
   const selected = await claimMediaCacheId({

@@ -5,7 +5,7 @@ import Modal from "./modal/Modal";
 
 type Props = {
   error: Error;
-  operation: "load" | "save";
+  operation: "load" | "save" | "migration";
   onClose: () => void;
 };
 
@@ -34,15 +34,19 @@ const StoreError: FC<Props> = ({ error, operation, onClose }) => {
       errorText,
     );
   const detail =
-    rootCause === error
-      ? `${error.name}: ${error.message}`
-      : `${rootCause.name}: ${rootCause.message}`;
+    rootCause.name === "Error" ? rootCause.message : rootCause.toString();
 
   return (
     <Modal onClose={onClose}>
       <div className="Settings">
         <h2 className="no-margin">
-          {quotaExceeded ? (
+          {operation === "migration" ? (
+            <FormattedMessage
+              id="plugins.storageError.migrationTitle"
+              defaultMessage="Couldn’t restore all data"
+              description="Title when migration fails"
+            />
+          ) : quotaExceeded ? (
             <FormattedMessage
               id="plugins.storageError.quotaTitle"
               defaultMessage="Storage limit reached"
@@ -69,7 +73,13 @@ const StoreError: FC<Props> = ({ error, operation, onClose }) => {
           )}
         </h2>
         <p className="large">
-          {quotaExceeded ? (
+          {operation === "migration" ? (
+            <FormattedMessage
+              id="app.error.migration"
+              defaultMessage="Some settings or uploads could not be restored. Close older tabs and reload to try again."
+              description="Warning when migrating saved data fails"
+            />
+          ) : quotaExceeded ? (
             <FormattedMessage
               id="plugins.storageError.quota"
               defaultMessage="TablissNG couldn't save this change because it would exceed the browser's storage quota. Reduce the amount of synced data and try again."

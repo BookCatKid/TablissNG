@@ -14,7 +14,7 @@ import * as Stream from "./stream";
 
 interface Persistence {
   errors: Stream.Stream<StorageError>;
-  flush: () => Promise<boolean>;
+  flush: (options?: { migration: boolean }) => Promise<boolean>;
   incomplete?: boolean;
 }
 
@@ -271,18 +271,29 @@ const batch = (
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<boolean> | undefined;
 
-  const flush: Persistence["flush"] = async () => {
+  let migrationPending = false;
+  const flush: Persistence["flush"] = async (options) => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     while (writing) await writing;
     if (!pending.size) return true;
 
+    if (options?.migration) migrationPending = true;
     const changes = new Map(pending);
     pending.clear();
     writing = write(changes)
       .then(
-        () => true,
+        () => {
+          migrationPending = false;
+          return true;
+        },
         (error) => {
+          // A partial save would make the next startup skip the legacy import.
+          if (migrationPending) {
+            for (const [key, value] of changes) {
+              if (!pending.has(key)) pending.set(key, value);
+            }
+          }
           Stream.publish(errors, mapError(error));
           return false;
         },
