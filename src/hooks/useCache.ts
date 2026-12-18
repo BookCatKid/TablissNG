@@ -42,6 +42,7 @@ export function useCachedEffect<T extends { timestamp: number }>(
       setCache(next);
     } catch (error) {
       if (requestRef.current !== controller) return;
+      console.error(error);
       controller.abort();
       setFailure({
         cache,
@@ -74,7 +75,7 @@ export function useCachedEffect<T extends { timestamp: number }>(
   }, [enabled, setCache, ...deps]);
 
   useEffect(() => {
-    if (!visible || interval === null || requestRef.current) return;
+    if (!visible || interval === null || loading) return;
     if (!failed && cache?.timestamp && interval === 0 && loadedRef.current)
       return;
     const expires =
@@ -82,7 +83,7 @@ export function useCachedEffect<T extends { timestamp: number }>(
     const due = failed?.retryAt ?? expires;
     const timer = setTimeout(refresh, Math.max(0, due - Date.now()));
     return () => clearTimeout(timer);
-  }, [visible, interval, cache, failed, ...deps]);
+  }, [visible, interval, cache, failed, loading, ...deps]);
 
   return { loading: enabled && loading, error: failed?.error };
 }

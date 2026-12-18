@@ -1,3 +1,4 @@
+import { SECONDS } from "../../../utils";
 import { bibleVerses } from "./bibleVerses";
 import { Quote } from "./types";
 
@@ -51,7 +52,7 @@ async function getRandomBibleVerse(signal: AbortSignal): Promise<{
     // Try to fetch from remote source first
     const res = await request(
       "https://raw.githubusercontent.com/lquartararo/versescraper/refs/heads/main/bibleVerses.ts",
-      signal,
+      AbortSignal.any([signal, AbortSignal.timeout(5 * SECONDS)]),
     );
     const text = await res.text();
 

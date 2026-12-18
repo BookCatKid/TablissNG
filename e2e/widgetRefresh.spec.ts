@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Route, test } from "@playwright/test";
 
 import { addWidget, expandWidgetSettings } from "./helpers";
 
@@ -98,4 +98,45 @@ test("switching units never shows a Celsius result as Fahrenheit", async ({
   await page.getByLabel("Imperial units").check();
   await switched;
   await expect(page.locator(".Weather")).toHaveText("-");
+});
+
+test("a manual palette refresh survives a pending request failing", async ({
+  page,
+}) => {
+  const url = "**://colormind.io/api/";
+  await page.route(url, (route) =>
+    route.fulfill({ json: { result: [[4, 5, 6]] } }),
+  );
+  const first = new Promise<Route>((resolve) => {
+    void page.route(url, (route) => resolve(route), { times: 1 });
+  });
+  await page.goto("/");
+  await addWidget(page, "widget/palette");
+  const pending = await first;
+  await expandWidgetSettings(page, "Random Color Palettes");
+  await page.getByText("Generate new palette").click();
+  await pending.fulfill({ status: 503 });
+  await expect(page.locator(".Palette .Color").first()).toHaveCSS(
+    "background-color",
+    "rgb(4, 5, 6)",
+  );
+});
+
+test("a stalled verse provider falls back to a bundled verse", async ({
+  page,
+}) => {
+  const url = "**/bibleVerses.ts";
+  await page.route(/quotable\.(io|vercel\.app)\/quotes/, (route) =>
+    route.fulfill({ json: [{ content: "Initial quote" }] }),
+  );
+  await page.route(url, () => {});
+  await page.goto("/");
+  await addWidget(page, "widget/quote");
+  await expandWidgetSettings(page, "Quotes");
+  const pending = page.waitForRequest(url);
+  await page.getByLabel("Random Bible Verse").check();
+  await pending;
+  await expect(page.locator(".QuoteContent sub")).toContainText(/\d+:\d+/, {
+    timeout: 12000,
+  });
 });
