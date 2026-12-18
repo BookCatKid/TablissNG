@@ -142,21 +142,27 @@ test.describe("NBA Scores widget", () => {
     );
   });
 
-  test("retries a minute after a failure", async ({ page }) => {
+  test("hides stale scores until a retry succeeds", async ({ page }) => {
     await page.clock.install();
-    let failing = true;
+    const scores = structuredClone(scoreboard);
+    let failing = false;
     await page.route(SCOREBOARD_API, (route) =>
-      failing ? fulfillError(route) : fulfillJson(route, scoreboard),
+      failing ? fulfillError(route) : fulfillJson(route, scores),
     );
     await addNbaWidget(page);
+    await expect(game(page, "OKC - LAL")).toContainText("78");
+
+    failing = true;
+    await page.clock.fastForward(15_001);
 
     await expect(page.locator(".nba-container")).toHaveText(
       "Couldn't load NBA scores",
     );
 
+    scores.events[1].competitions[0].competitors[0].score = "80";
     failing = false;
     await page.clock.fastForward(60_001);
-    await expect(page.locator(".nba-game")).toHaveCount(7);
+    await expect(game(page, "OKC - LAL")).toContainText("80");
   });
 
   test("gives up on a request that gets no answer", async ({ page }) => {

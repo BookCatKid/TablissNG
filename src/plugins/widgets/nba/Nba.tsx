@@ -108,7 +108,9 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   );
 
   let content;
-  if (games.length) {
+  if (failedAt !== null) {
+    content = <FormattedMessage {...messages.loadFailed} />;
+  } else if (games.length) {
     content = games.map((game) => (
       <NbaGame
         key={game.id}
@@ -117,9 +119,6 @@ const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
         timeZone={timeZone}
       />
     ));
-  } else if (failedAt !== null) {
-    // A stale empty list cannot confirm that there are no games today.
-    content = <FormattedMessage {...messages.loadFailed} />;
   } else if (cache) {
     let message: MessageDescriptor = messages.noGames;
     if (cache.games.length && teams.length) {
