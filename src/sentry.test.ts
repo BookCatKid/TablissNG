@@ -151,3 +151,63 @@ test("beforeSend strips personal data and honours opt-out", async () => {
   DB.put(db, "crashReportingEnabled", false);
   expect(beforeSend({})).toBeNull();
 });
+
+test("reports the original exception once even with a localized message", async () => {
+  const { capture } = await setup(true);
+  const error = new TypeError("broken", { cause: new Error("cause") });
+  capture(error, "Could not save");
+  capture(error, "Could not save");
+  await tick();
+  expect(sentry.captured).toHaveLength(1);
+  expect(sentry.captured[0]).toBe(error);
+  const { getErrorLog } = await import("./errorHandler");
+  expect(getErrorLog()[0].message).toBe("Could not save");
+  for (let i = 0; i < 110; i++) capture(new Error(String(i)));
+  expect(getErrorLog()).toHaveLength(100);
+  expect(getErrorLog()[0].message).toBe("10");
+});
+
+test("keeps cancellations, permission denials and offline fetches local", async () => {
+  const { capture } = await setup(true);
+  await tick();
+  rstest.stubGlobal("navigator", { onLine: false });
+  try {
+    capture(new DOMException("Cancelled", "AbortError"));
+    capture(new DOMException("Blocked", "NotAllowedError"));
+    capture(new TypeError("Failed to fetch"));
+    const bug = new TypeError("Invalid response");
+    capture(bug);
+    expect(sentry.captured).toEqual([bug]);
+  } finally {
+    rstest.unstubAllGlobals();
+  }
+});
+
+test("redacts endpoints and credentials from exception chains", async () => {
+  await setup(true);
+  await tick();
+  const event = sentry.options!.beforeSend({
+    message: "request to https://private.example/path?token=test",
+    exception: {
+      values: [
+        { value: "token=abc" },
+        { value: "Authorization: Bearer xyz" },
+        { value: "Authorization: Basic abc123" },
+        { value: "refresh_token=abc" },
+        { value: '{"password":"private value"}' },
+        { value: "Unexpected token '<'" },
+      ],
+    },
+  });
+  expect(event.message).toBe("request to [URL]");
+  expect(event.exception.values.map((v: { value: string }) => v.value)).toEqual(
+    [
+      "token [redacted]",
+      "Authorization [redacted]",
+      "Authorization [redacted]",
+      "refresh_token [redacted]",
+      '{"password [redacted]}',
+      "Unexpected token '<'",
+    ],
+  );
+});

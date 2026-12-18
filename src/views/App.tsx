@@ -95,9 +95,7 @@ const Root: FC = () => {
         operation?: SettingsStorageError["operation"],
       ) =>
       (error: Error) => {
-        pushError({ message });
-        console.error(error);
-        console.error("Caused by:", error.cause);
+        pushError(error, message);
         if (showError && operation) setStorageError({ error, operation });
       };
 

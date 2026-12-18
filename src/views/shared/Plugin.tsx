@@ -27,8 +27,5 @@ const Plugin: FC<Props> = ({
 
 export default withErrorBoundary(Plugin, {
   FallbackComponent: Crashed,
-  onError: (error: unknown, _info: any) => {
-    const err = error instanceof Error ? error : new Error(String(error));
-    captureException(err);
-  },
+  onError: (error) => captureException(error),
 });
