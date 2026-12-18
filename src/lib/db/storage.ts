@@ -51,45 +51,44 @@ export const indexeddb = (
 
       const trx = conn.transaction("changes", "readonly");
       trx.onerror = rejectError("Cannot read changes from store");
+      trx.onabort = trx.onerror;
 
-      const changes: DB.Change[] = [];
-      const cursor = trx.objectStore("changes").openCursor();
-      cursor.onsuccess = () => {
-        if (cursor.result) {
-          if (typeof cursor.result.key === "string")
-            changes.push([cursor.result.key, cursor.result.value]);
-          cursor.result.continue();
-        } else {
-          // Finished loading
-          DB.atomic(db, (trx) => {
-            changes.forEach(([key, val]) => DB.put(trx, key, val));
+      const store = trx.objectStore("changes");
+      const keys = store.getAllKeys();
+      const values = store.getAll();
+      trx.oncomplete = () => {
+        // Both requests read the same snapshot in primary key order.
+        const records = values.result;
+        DB.atomic(db, (update) => {
+          keys.result.forEach((key, index) => {
+            if (typeof key === "string") DB.put(update, key, records[index]);
           });
+        });
 
-          // Write
-          const errors = Stream.init<StorageError>();
-          DB.listen(
-            db,
-            batch((changes) => {
-              if (DEV) console.log("Storage: saving changes:", changes);
+        // Write
+        const errors = Stream.init<StorageError>();
+        DB.listen(
+          db,
+          batch((changes) => {
+            if (DEV) console.log("Storage: saving changes:", changes);
 
-              const trx = conn.transaction("changes", "readwrite");
-              trx.oncomplete = () => {}; // nice
-              trx.onerror = (error) =>
-                Stream.publish(
-                  errors,
-                  mapError("Cannot write changes to store", error),
-                );
+            const trx = conn.transaction("changes", "readwrite");
+            trx.oncomplete = () => {}; // nice
+            trx.onerror = (error) =>
+              Stream.publish(
+                errors,
+                mapError("Cannot write changes to store", error),
+              );
 
-              const store = trx.objectStore("changes");
-              // TODO: iterator helpers
-              for (const [key, val] of changes) {
-                if (val === undefined) store.delete(key);
-                else store.put(val, key);
-              }
-            }),
-          );
-          resolve(errors);
-        }
+            const store = trx.objectStore("changes");
+            // TODO: iterator helpers
+            for (const [key, val] of changes) {
+              if (val === undefined) store.delete(key);
+              else store.put(val, key);
+            }
+          }),
+        );
+        resolve(errors);
       };
     };
   });

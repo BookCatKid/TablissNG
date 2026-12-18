@@ -5,7 +5,7 @@ import { FC, useEffect, useState } from "react";
 import { FormattedMessage } from "react-intl";
 
 import Icon from "../../../views/shared/icons/Icon";
-import { toFaviconProvider } from "../links/components/Favicon";
+import { Favicon, toFaviconProvider } from "../links/components/Favicon";
 import { Display } from "../links/Display";
 import { cleanTitle, truncateText } from "../topSites/TopSites";
 import { defaultData, Props } from "./types";
@@ -131,11 +131,6 @@ const Node: FC<NodeProps> = ({
   // Determine if we should add the 'no-rotate' class for auto-expanded mode
   const folderClass = `${cls} ${isExpanded ? "expanded" : ""} ${navigationStyle === "auto-expanded" ? "no-rotate" : ""}`;
 
-  const iconStyle = {
-    width: `${iconSize}px`,
-    height: `${iconSize}px`,
-  };
-
   if (navigationStyle === "quick-links") {
     return (
       <Display
@@ -175,25 +170,13 @@ const Node: FC<NodeProps> = ({
         }}
         onClick={handleClick}
       >
-        {isFolder ? (
-          <Icon name={cls} size={iconSize} />
-        ) : iconProvider === "_favicon_duckduckgo" ? (
-          <img
+        {faviconProvider && domain ? (
+          <Favicon
+            provider={faviconProvider}
+            domain={domain}
             alt=""
-            src={`https://icons.duckduckgo.com/ip3/${domain}.ico`}
-            style={iconStyle}
-          />
-        ) : iconProvider === "_favicon_google" ? (
-          <img
-            alt=""
-            src={`https://www.google.com/s2/favicons?domain=${domain}&sz=256`}
-            style={iconStyle}
-          />
-        ) : iconProvider === "_favicon_favicone" ? (
-          <img
-            alt=""
-            src={`https://favicone.com/${domain}?s=256`}
-            style={iconStyle}
+            width={iconSize}
+            height={iconSize}
           />
         ) : (
           <Icon name={cls} size={iconSize} />
