@@ -1,6 +1,6 @@
 import { MINUTES, SECONDS } from "../../../utils";
 import { API } from "../../types";
-import { Cache, CACHE_VERSION, Game, GamePhase, Team } from "./types";
+import { Cache, Game, GamePhase, Team } from "./types";
 
 // ESPN’s scoreboard API is undocumented.
 export const SCOREBOARD_URL =
@@ -11,31 +11,30 @@ const LIVE_EXPIRE_IN = 15 * SECONDS;
 const TIMEOUT = 10 * SECONDS;
 
 type EspnCompetitor = {
-  homeAway?: string;
+  homeAway: "home" | "away";
   score?: string | number;
-  team?: { id?: unknown; abbreviation?: string; logo?: string };
+  team: { id: string | number; abbreviation: string; logo?: string };
 };
 
 type EspnStatus = {
-  displayClock?: string;
-  period?: number;
-  type?: {
-    name?: string;
-    state?: string;
-    completed?: boolean;
-    shortDetail?: string;
+  displayClock: string;
+  period: number;
+  type: {
+    name: string;
+    state: string;
+    completed: boolean;
+    shortDetail: string;
   };
 };
 
 type EspnEvent = {
-  id?: string;
-  date?: string;
-  competitions?: { status?: EspnStatus; competitors?: EspnCompetitor[] }[];
+  id: string;
+  date: string;
+  competitions: { status: EspnStatus; competitors: EspnCompetitor[] }[];
 };
 
-function getPhase(status: EspnStatus | undefined): GamePhase {
-  const type = status?.type;
-  switch (type?.state) {
+function getPhase({ type }: EspnStatus): GamePhase {
+  switch (type.state) {
     case "pre":
       return "scheduled";
     case "in":
@@ -49,44 +48,54 @@ function getPhase(status: EspnStatus | undefined): GamePhase {
   }
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
+function toTeam(competitor: EspnCompetitor | undefined): Team | null {
+  if (!competitor?.team) return null;
+  const { id, abbreviation, logo } = competitor.team;
+  if (!id || (typeof id !== "string" && typeof id !== "number")) return null;
+  if (typeof abbreviation !== "string" || !abbreviation) return null;
+
+  const raw = competitor.score;
+  const score =
+    typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (
+    score != null &&
+    (typeof score !== "number" || !Number.isSafeInteger(score) || score < 0)
+  )
+    return null;
+  return { id: String(id), abbreviation, logo, score };
 }
 
-function toTeam(competitor: EspnCompetitor): Team {
-  const id = competitor.team?.id;
-  return {
-    id: typeof id === "number" ? String(id) : text(id),
-    abbreviation: text(competitor.team?.abbreviation),
-    score: Number(competitor.score) || 0,
-    logo: text(competitor.team?.logo),
-  };
-}
-
-function toGame(event: EspnEvent | null): Game | null {
+function toGame(event: EspnEvent): Game | null {
   const competition = event?.competitions?.[0];
-  const competitors = Array.isArray(competition?.competitors)
-    ? competition.competitors
-    : [];
-  const home = competitors.find((c) => c?.homeAway === "home");
-  const away = competitors.find((c) => c?.homeAway === "away");
-  if (!event || !home || !away) return null;
+  if (!competition || typeof event.id !== "string" || !event.id) return null;
+  const { status, competitors } = competition;
+  if (!status?.type || !Array.isArray(competitors)) return null;
 
-  const status = competition?.status;
-  const startTime = text(event.date);
+  const home = toTeam(competitors.find((c) => c?.homeAway === "home"));
+  const away = toTeam(competitors.find((c) => c?.homeAway === "away"));
+  if (!home || !away) return null;
+
   const phase = getPhase(status);
+  const { period, displayClock: clock } = status;
+  const detail = status.type.shortDetail;
+  if (phase === "scheduled" && !Number.isFinite(Date.parse(event.date)))
+    return null;
+  if (phase === "other" && typeof detail !== "string") return null;
+  if (phase === "live" && typeof clock !== "string") return null;
+  if (phase !== "scheduled" && phase !== "other") {
+    if (!Number.isInteger(period) || period < 1) return null;
+    if (home.score == null || away.score == null) return null;
+  }
+
   return {
-    id: String(event.id ?? ""),
-    startTime,
-    phase:
-      phase === "scheduled" && Number.isNaN(Date.parse(startTime))
-        ? "other"
-        : phase,
-    period: typeof status?.period === "number" ? status.period : 0,
-    clock: text(status?.displayClock),
-    detail: text(status?.type?.shortDetail),
-    home: toTeam(home),
-    away: toTeam(away),
+    id: event.id,
+    startTime: event.date,
+    phase,
+    period,
+    clock,
+    detail,
+    home,
+    away,
   };
 }
 
@@ -95,9 +104,7 @@ export function parseScoreboard(json: unknown): Game[] {
   if (!Array.isArray(events)) {
     throw new Error("Unexpected ESPN scoreboard response");
   }
-  const games = (events as EspnEvent[])
-    .map(toGame)
-    .filter((game): game is Game => game !== null);
+  const games = events.map(toGame).filter((game) => game !== null);
   // A schema change could make every event unreadable on a busy day.
   if (events.length > 0 && games.length === 0) {
     throw new Error("Unreadable ESPN scoreboard events");
@@ -115,23 +122,11 @@ export async function getCurrentGames(loader: API["loader"]): Promise<Cache> {
       throw new Error(`ESPN scoreboard request failed: ${res.status}`);
     }
     const games = parseScoreboard(await res.json());
-    return { version: CACHE_VERSION, timestamp: Date.now(), games };
+    return { timestamp: Date.now(), games };
   } finally {
     clearTimeout(timeout);
     loader.pop();
   }
-}
-
-export function readCache(cache: unknown): Cache | undefined {
-  if (
-    typeof cache === "object" &&
-    cache !== null &&
-    (cache as Cache).version === CACHE_VERSION &&
-    Array.isArray((cache as Cache).games)
-  ) {
-    return cache as Cache;
-  }
-  return undefined;
 }
 
 export function getExpiry(

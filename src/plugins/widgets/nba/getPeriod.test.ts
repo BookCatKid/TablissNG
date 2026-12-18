@@ -13,8 +13,8 @@ function makeGame(overrides: Partial<Game>): Game {
     period: 1,
     clock: "12:00",
     detail: "",
-    home: { id: "18", abbreviation: "NY", score: 0, logo: "" },
-    away: { id: "27", abbreviation: "WSH", score: 0, logo: "" },
+    home: { id: "18", abbreviation: "NY", score: 0 },
+    away: { id: "27", abbreviation: "WSH", score: 0 },
     ...overrides,
   };
 }

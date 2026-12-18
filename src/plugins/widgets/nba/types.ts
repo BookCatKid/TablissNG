@@ -13,8 +13,8 @@ export type GamePhase =
 export type Team = {
   id: string;
   abbreviation: string;
-  score: number;
-  logo: string;
+  score?: number;
+  logo?: string;
 };
 
 export type Game = {
@@ -29,10 +29,7 @@ export type Game = {
   away: Team;
 };
 
-export const CACHE_VERSION = 3;
-
 export type Cache = {
-  version: typeof CACHE_VERSION;
   timestamp: number;
   games: Game[];
 };

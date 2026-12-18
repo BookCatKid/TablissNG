@@ -10,14 +10,12 @@ import { defaultData, Props } from "./types";
 
 const NbaSettings: FC<Props> = ({ data = defaultData, setData }) => {
   const intl = useIntl();
-  const teams = data.teams ?? [];
+  const teams = data.teams;
 
   const setTeam = (id: string, picked: boolean) =>
     setData({
       ...data,
-      teams: picked
-        ? [...teams.filter((team) => team !== id), id]
-        : teams.filter((team) => team !== id),
+      teams: picked ? [...teams, id] : teams.filter((team) => team !== id),
     });
 
   return (
@@ -40,7 +38,7 @@ const NbaSettings: FC<Props> = ({ data = defaultData, setData }) => {
       <label>
         <input
           type="checkbox"
-          checked={Boolean(data.onlyLive)}
+          checked={data.onlyLive}
           onChange={(event) =>
             setData({ ...data, onlyLive: event.target.checked })
           }

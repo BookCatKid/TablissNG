@@ -6,7 +6,7 @@ import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 import { db } from "../../../db/state";
 import { useCachedEffect, usePageVisible } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
-import { getCurrentGames, getExpiry, readCache } from "./api";
+import { getCurrentGames, getExpiry } from "./api";
 import { getPeriod } from "./getPeriod";
 import { messages } from "./messages";
 import { defaultData, Game, Props } from "./types";
@@ -48,18 +48,12 @@ const NbaGame: FC<{
   );
 };
 
-const Nba: FC<Props> = ({
-  cache: storedCache,
-  data = defaultData,
-  setCache,
-  loader,
-}) => {
+const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   const timeZone = useValue(db, "timeZone");
-  const cache = readCache(storedCache);
   const [failedAt, setFailedAt] = useState<number | null>(null);
   const visible = usePageVisible();
   const refreshingRef = useRef(false);
-  const { teams = [], onlyLive } = data;
+  const { teams, onlyLive } = data;
   const games = (cache?.games ?? []).filter(
     (game) =>
       (!teams.length ||

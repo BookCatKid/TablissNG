@@ -1,7 +1,6 @@
 import fixture from "../../../../e2e/fixtures/nba-scoreboard.json";
 import { MINUTES, SECONDS } from "../../../utils";
-import { getExpiry, parseScoreboard, readCache } from "./api";
-import { CACHE_VERSION } from "./types";
+import { getExpiry, parseScoreboard } from "./api";
 
 describe("nba/api parseScoreboard", () => {
   const games = parseScoreboard(fixture);
@@ -87,94 +86,31 @@ describe("nba/api parseScoreboard", () => {
     expect(parseScoreboard({ events: [] })).toEqual([]);
   });
 
-  it("falls back to ESPN's text when a scheduled game has no usable start time", () => {
-    for (const date of [undefined, "not a date"]) {
-      const [game] = parseScoreboard({
-        events: [{ ...fixture.events[0], date }],
-      });
-      expect(game.phase).toBe("other");
-      expect(game.detail).toBe("12/6 - 7:30 PM EST");
-    }
-  });
-
-  it("ignores fields of the wrong type", () => {
-    const base = fixture.events[5];
-    const competition = base.competitions[0];
-    const odd = {
-      ...base,
-      competitions: [
-        {
-          status: {
-            ...competition.status,
-            displayClock: 5,
-            period: "3",
-            type: { ...competition.status.type, shortDetail: {} },
-          },
-          competitors: competition.competitors.map((competitor) => ({
-            ...competitor,
-            team: { id: { value: 2 }, abbreviation: { name: "BOS" }, logo: 42 },
-          })),
-        },
-      ],
-    };
-    const [game] = parseScoreboard({ events: [odd] });
-    expect(game.clock).toBe("");
-    expect(game.detail).toBe("");
-    expect(game.period).toBe(0);
-    expect(game.home).toEqual({
-      id: "",
-      abbreviation: "",
-      score: 117,
-      logo: "",
+  it("skips malformed games without inventing IDs, periods or scores", () => {
+    const valid = fixture.events[1];
+    const missingPeriod = structuredClone(valid);
+    const badScore = structuredClone(valid);
+    missingPeriod.competitions[0].status.period = 0;
+    badScore.competitions[0].competitors[0].score = "";
+    const games = parseScoreboard({
+      events: [{ ...valid, id: undefined }, missingPeriod, badScore, valid],
     });
-    expect(game.away).toEqual({
-      id: "",
-      abbreviation: "",
-      score: 103,
-      logo: "",
-    });
+    expect(games.map((game) => game.id)).toEqual(["2"]);
   });
 
-  it("reads a numeric team id as text", () => {
-    const event = structuredClone(fixture.events[5]);
-    (event.competitions[0].competitors[0].team as { id: unknown }).id = 2;
-    expect(parseScoreboard({ events: [event] })[0].home.id).toBe("2");
-  });
-
-  it("uses an empty logo when ESPN omits it", () => {
-    const event = structuredClone(fixture.events[5]);
-    delete (event.competitions[0].competitors[0].team as { logo?: string })
-      .logo;
-    expect(parseScoreboard({ events: [event] })[0].home.logo).toBe("");
+  it("keeps a real zero score and allows missing logos", () => {
+    const event = structuredClone(fixture.events[1]);
+    const home = event.competitions[0].competitors[0];
+    home.score = "0";
+    Reflect.deleteProperty(home.team, "logo");
+    const [game] = parseScoreboard({ events: [event] });
+    expect(game.home.score).toBe(0);
+    expect(game.home.logo).toBeUndefined();
   });
 
   it("throws when the response has no events array", () => {
     expect(() => parseScoreboard({})).toThrow();
     expect(() => parseScoreboard(null)).toThrow();
-  });
-});
-
-describe("nba/api readCache", () => {
-  it("accepts a current cache", () => {
-    const cache = { version: CACHE_VERSION, timestamp: 1, games: [] };
-    expect(readCache(cache)).toEqual(cache);
-  });
-
-  it("ignores the pre-2025 cache shape", () => {
-    expect(
-      readCache({
-        timestamp: 1,
-        games: [{ gameId: "1", hTeam: { triCode: "BOS" } }],
-      }),
-    ).toBeUndefined();
-  });
-
-  it("ignores a cache from before team IDs", () => {
-    expect(readCache({ version: 2, timestamp: 1, games: [] })).toBeUndefined();
-  });
-
-  it("ignores undefined", () => {
-    expect(readCache(undefined)).toBeUndefined();
   });
 });
 
@@ -184,23 +120,15 @@ describe("nba/api getExpiry", () => {
   });
 
   it("refreshes a minute after the last fetch", () => {
-    expect(
-      getExpiry(
-        { version: CACHE_VERSION, timestamp: 1000, games: [] },
-        null,
-        false,
-      ),
-    ).toBe(1000 + MINUTES);
+    expect(getExpiry({ timestamp: 1000, games: [] }, null, false)).toBe(
+      1000 + MINUTES,
+    );
   });
 
   it("refreshes 15 seconds after the last fetch while a game is in progress", () => {
-    expect(
-      getExpiry(
-        { version: CACHE_VERSION, timestamp: 1000, games: [] },
-        null,
-        true,
-      ),
-    ).toBe(1000 + 15 * SECONDS);
+    expect(getExpiry({ timestamp: 1000, games: [] }, null, true)).toBe(
+      1000 + 15 * SECONDS,
+    );
   });
 
   it("retries a minute after a failure, even with no cache", () => {
@@ -208,22 +136,14 @@ describe("nba/api getExpiry", () => {
   });
 
   it("uses whichever happened last", () => {
-    expect(
-      getExpiry(
-        { version: CACHE_VERSION, timestamp: 1000, games: [] },
-        5000,
-        false,
-      ),
-    ).toBe(5000 + MINUTES);
+    expect(getExpiry({ timestamp: 1000, games: [] }, 5000, false)).toBe(
+      5000 + MINUTES,
+    );
   });
 
   it("waits a minute after a failure even while a game is in progress", () => {
-    expect(
-      getExpiry(
-        { version: CACHE_VERSION, timestamp: 1000, games: [] },
-        5000,
-        true,
-      ),
-    ).toBe(5000 + MINUTES);
+    expect(getExpiry({ timestamp: 1000, games: [] }, 5000, true)).toBe(
+      5000 + MINUTES,
+    );
   });
 });
