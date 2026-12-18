@@ -16,6 +16,8 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Fixed
 
+- Preserve original error stacks in crash reports and redact URLs and credentials from exception messages.
+
 - Pause widget refreshes in hidden tabs, retry failed requests, and prevent older responses from overwriting updated settings.
 
 - Upload matching Sentry source maps before packaging published builds so crash reports can resolve original source locations.

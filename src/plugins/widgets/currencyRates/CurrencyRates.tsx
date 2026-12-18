@@ -1,9 +1,8 @@
 import "./CurrencyRates.sass";
 
-import { type FC, useEffect } from "react";
+import { type FC } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
-import { usePushError } from "../../../api";
 import { db } from "../../../db/state";
 import { useCachedEffect } from "../../../hooks";
 import { Icon } from "../../../icons";
@@ -39,17 +38,12 @@ const CurrencyRates: FC<Props> = (props) => {
   const locale = useValue(db, "locale");
   const pairsKey = JSON.stringify(data.pairs.map(({ from, to }) => [from, to]));
 
-  const pushError = usePushError();
-  const { error } = useCachedEffect(
+  useCachedEffect(
     props,
     (signal) => getRates(data.pairs, signal),
     data.pairs.length ? data.refreshInterval * SECONDS : null,
     [pairsKey],
   );
-
-  useEffect(() => {
-    if (error) pushError(error);
-  }, [error, pushError]);
 
   if (data.pairs.length === 0) {
     return (

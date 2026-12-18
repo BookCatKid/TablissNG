@@ -2,6 +2,7 @@ import { type FC, type PropsWithChildren, useEffect, useState } from "react";
 import { IntlProvider as ReactIntlProvider } from "react-intl";
 
 import { db, dbStorage } from "../db/state";
+import { capture } from "../errorHandler";
 import { useValue } from "../lib/db/react";
 import {
   baseMessages,
@@ -27,7 +28,7 @@ const IntlProvider: FC<PropsWithChildren> = ({ children }) => {
           setMessages({ ...baseMessages, ...nextMessages });
         }
       } catch (error) {
-        console.error(`Failed to load locale "${locale}":`, error);
+        capture(error);
         if (!cancelled) {
           setMessages(baseMessages);
         }

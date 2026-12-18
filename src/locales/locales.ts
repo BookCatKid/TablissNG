@@ -74,13 +74,7 @@ export const loadMessages = async (locale: string): Promise<LocaleMessages> => {
   const loader = localeLoaders[resolvedLocale];
   if (!loader) return {};
 
-  try {
-    const module = await loader();
-    const messages = module.default;
-    loadedLocaleMessages.set(resolvedLocale, messages);
-    return messages;
-  } catch (error) {
-    console.error(`Failed to load locale "${resolvedLocale}":`, error);
-    return {};
-  }
+  const { default: messages } = await loader();
+  loadedLocaleMessages.set(resolvedLocale, messages);
+  return messages;
 };

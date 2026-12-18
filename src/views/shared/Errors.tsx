@@ -1,7 +1,7 @@
-import { type FC, useContext } from "react";
+import { type FC } from "react";
 import { defineMessages, FormattedMessage, useIntl } from "react-intl";
 
-import { ErrorContext } from "../../contexts/error";
+import { useErrors } from "../../contexts/error";
 import { db } from "../../db/state";
 import { formatErrorLog } from "../../errorHandler";
 import { useClipboard } from "../../hooks";
@@ -32,7 +32,7 @@ type Props = {
 };
 
 const Errors: FC<Props> = ({ onClose }) => {
-  const { errors } = useContext(ErrorContext);
+  const errors = useErrors();
   const intl = useIntl();
   const { copy, copied, error: copyFailed } = useClipboard();
   const [crashReportingEnabled, setCrashReportingEnabled] = useKey(
