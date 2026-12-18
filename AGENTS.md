@@ -7,3 +7,6 @@
 - Avoid excessive or redundant tests.
 - Leave translations to translators. Only add English source strings
   and run `pnpm run translations`.
+- Do not add backwards compatibility, migrations, or fallbacks for
+  unreleased code. Only handle legacy behavior that actually exists
+  in released versions.
