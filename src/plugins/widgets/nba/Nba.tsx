@@ -1,16 +1,15 @@
 import "./Nba.sass";
 
 import { type FC, useRef, useState } from "react";
-import { FormattedMessage } from "react-intl";
+import { FormattedMessage, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
 import { useCachedEffect, usePageVisible } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
 import { getCurrentGames, getExpiry, readCache } from "./api";
-import { getPeriod, PeriodLabel } from "./getPeriod";
+import { getPeriod } from "./getPeriod";
 import { messages } from "./messages";
-import { defaultData, Game, GamePhase, Props, Team } from "./types";
-import { useOverflowEdges } from "./useOverflowEdges";
+import { defaultData, Game, GamePhase, Props } from "./types";
 import { getView, isInProgress } from "./view";
 
 const PHASES_WITH_SCORE: GamePhase[] = [
@@ -20,77 +19,38 @@ const PHASES_WITH_SCORE: GamePhase[] = [
   "final",
 ];
 
-const PeriodText: FC<{ label: PeriodLabel }> = ({ label }) => {
-  switch (label.kind) {
-    case "startTime":
-      return <>{label.time}</>;
-    case "quarter":
-      return (
-        <FormattedMessage
-          {...messages.quarter}
-          values={{ quarter: label.quarter, clock: label.clock }}
-        />
-      );
-    case "overtime":
-      return (
-        <FormattedMessage
-          {...messages.overtime}
-          values={{ overtime: label.overtime, clock: label.clock }}
-        />
-      );
-    case "endOfQuarter":
-      return (
-        <FormattedMessage
-          {...messages.endOfQuarter}
-          values={{ quarter: label.quarter }}
-        />
-      );
-    case "endOfOvertime":
-      return (
-        <FormattedMessage
-          {...messages.endOfOvertime}
-          values={{ overtime: label.overtime }}
-        />
-      );
-    case "halftime":
-      return <FormattedMessage {...messages.halftime} />;
-    case "final":
-      return <FormattedMessage {...messages.final} />;
-    case "other":
-      return <>{label.text}</>;
-  }
-};
-
-const Logo: FC<{ team: Team; show: boolean }> = ({ team, show }) =>
-  show && team.logo ? <img className="icon" src={team.logo} alt="" /> : null;
-
 const NbaGame: FC<{
   game: Game;
   displayLogo: boolean;
   timeZone: string | null;
-}> = ({ game, displayLogo, timeZone }) => (
-  <div className="nba-game">
-    <div className="period">
-      <PeriodText label={getPeriod(game, timeZone)} />
+}> = ({ game, displayLogo, timeZone }) => {
+  const intl = useIntl();
+  return (
+    <div className="nba-game">
+      <div className="period">{getPeriod(game, timeZone, intl)}</div>
+      <div>
+        {displayLogo && game.home.logo && (
+          <img className="icon" src={game.home.logo} alt="" />
+        )}
+      </div>
+      <span className="teams">
+        {game.home.abbreviation} - {game.away.abbreviation}
+      </span>
+      <div>
+        {displayLogo && game.away.logo && (
+          <img className="icon" src={game.away.logo} alt="" />
+        )}
+      </div>
+      <div className="score">
+        {PHASES_WITH_SCORE.includes(game.phase) ? (
+          <span>
+            {game.home.score} {game.away.score}
+          </span>
+        ) : null}
+      </div>
     </div>
-    <div>
-      <Logo team={game.home} show={displayLogo} />
-    </div>
-    <span className="teams">
-      {game.home.abbreviation} - {game.away.abbreviation}
-    </span>
-    <div>
-      <Logo team={game.away} show={displayLogo} />
-    </div>
-    <div className="score">
-      {PHASES_WITH_SCORE.includes(game.phase) ? (
-        <span>
-          {game.home.score} {game.away.score}
-        </span>
-      ) : null}
-    </div>
-  </div>
-);
+  );
+};
 
 const Nba: FC<Props> = ({
   cache: storedCache,
@@ -109,10 +69,6 @@ const Nba: FC<Props> = ({
   // Do not refresh in a tab nobody is looking at; once it is shown again, the
   // overdue refresh runs straight away.
   const visible = usePageVisible();
-  // Fade an edge with more games past it, so a game cut off by the height limit
-  // reads as more to scroll to rather than a stray label.
-  const listRef = useRef<HTMLDivElement>(null);
-  const edges = useOverflowEdges(listRef);
   // One refresh at a time. A second one, started when a settings change moves
   // the next refresh earlier, could finish first and then be overwritten by
   // the older one. The refresh in progress sets the next time anyway.
@@ -153,16 +109,7 @@ const Nba: FC<Props> = ({
     content = <FormattedMessage {...messages[view.message]} />;
   }
 
-  let className = "nba-container";
-  if (edges.top) className += " fade-top";
-  if (edges.bottom) className += " fade-bottom";
-
-  return (
-    <div ref={listRef} className={className}>
-      {/* One child for useOverflowEdges to watch as the games change. */}
-      <div>{content}</div>
-    </div>
-  );
+  return <div className="nba-container">{content}</div>;
 };
 
 export default Nba;
