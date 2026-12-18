@@ -2,6 +2,7 @@ import "./Bookmarks.sass";
 import "../links/Links.sass";
 
 import { FC, useEffect, useState } from "react";
+import { FormattedMessage } from "react-intl";
 
 import Icon from "../../../views/shared/icons/Icon";
 import { toFaviconProvider } from "../links/components/Favicon";
@@ -292,7 +293,11 @@ const Bookmarks: FC<Props> = ({ data = defaultData, setData }) => {
           style={{ padding: "0.5em 1em" }}
           onClick={requestPermission}
         >
-          Bookmarks permission required for this widget (click to request)
+          <FormattedMessage
+            id="plugins.bookmarks.permissionRequired"
+            defaultMessage="Bookmarks permission required for this widget (click to request)"
+            description="Bookmarks widget permission prompt"
+          />
         </button>
       </div>
     );

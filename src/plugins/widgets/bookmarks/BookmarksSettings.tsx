@@ -1,9 +1,11 @@
 import { type FC, type JSX, useEffect, useState } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
 
 import { Data, defaultData, Props } from "./types";
 import { BookmarkTreeNode } from "./types";
 
 const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
+  const intl = useIntl();
   const [tree, setTree] = useState<BookmarkTreeNode>();
   const [hasPermission, setHasPermission] = useState<boolean>(true);
 
@@ -24,7 +26,13 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
   if (!hasPermission) {
     return (
       <div className="BookmarksSettings">
-        <p>Please enable the bookmarks permission in the widget first.</p>
+        <p>
+          <FormattedMessage
+            id="plugins.bookmarks.permissionRequiredHelp"
+            defaultMessage="Please enable the bookmarks permission in the widget first."
+            description="Bookmarks widget permission instructions"
+          />
+        </p>
       </div>
     );
   }
@@ -59,7 +67,11 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
   return (
     <div className="BookmarksSettings">
       <label>
-        Root bookmark folder
+        <FormattedMessage
+          id="plugins.bookmarks.rootFolder"
+          defaultMessage="Root bookmark folder"
+          description="Bookmarks widget setting"
+        />
         <select
           onChange={(evt) =>
             setData({ ...data, rootBookmark: evt.target.value })
@@ -70,7 +82,11 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
       </label>
 
       <label>
-        Navigation style
+        <FormattedMessage
+          id="plugins.bookmarks.navigationStyle"
+          defaultMessage="Navigation style"
+          description="Bookmarks widget setting"
+        />
         <select
           value={data.navigationStyle}
           onChange={(evt) =>
@@ -84,16 +100,44 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
             })
           }
         >
-          <option value="drill-down">Drill-down navigation</option>
-          <option value="expand-collapse">Expandable folders</option>
-          <option value="auto-expanded">Auto-expanded tree</option>
-          <option value="quick-links">Quick links style</option>
+          <option value="drill-down">
+            <FormattedMessage
+              id="plugins.bookmarks.style.drillDown"
+              defaultMessage="Drill-down navigation"
+              description="Bookmarks widget navigation option"
+            />
+          </option>
+          <option value="expand-collapse">
+            <FormattedMessage
+              id="plugins.bookmarks.style.expandCollapse"
+              defaultMessage="Expandable folders"
+              description="Bookmarks widget navigation option"
+            />
+          </option>
+          <option value="auto-expanded">
+            <FormattedMessage
+              id="plugins.bookmarks.style.autoExpanded"
+              defaultMessage="Auto-expanded tree"
+              description="Bookmarks widget navigation option"
+            />
+          </option>
+          <option value="quick-links">
+            <FormattedMessage
+              id="plugins.bookmarks.style.quickLinks"
+              defaultMessage="Quick links style"
+              description="Bookmarks widget navigation option"
+            />
+          </option>
         </select>
       </label>
 
       {data.navigationStyle === "quick-links" && (
         <label>
-          Columns
+          <FormattedMessage
+            id="plugins.bookmarks.columns"
+            defaultMessage="Columns"
+            description="Bookmarks widget setting"
+          />
           <input
             type="number"
             min="1"
@@ -115,12 +159,20 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
               setData({ ...data, rememberExpanded: e.target.checked })
             }
           />
-          Remember expanded folders
+          <FormattedMessage
+            id="plugins.bookmarks.rememberExpanded"
+            defaultMessage="Remember expanded folders"
+            description="Bookmarks widget setting"
+          />
         </label>
       )}
 
       <label>
-        Maximum width (em)
+        <FormattedMessage
+          id="plugins.bookmarks.maxWidth"
+          defaultMessage="Maximum width (em)"
+          description="Bookmarks widget setting"
+        />
         <input
           type="number"
           value={data.maxWidth}
@@ -132,7 +184,11 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
       </label>
 
       <label>
-        Maximum height (em)
+        <FormattedMessage
+          id="plugins.bookmarks.maxHeight"
+          defaultMessage="Maximum height (em)"
+          description="Bookmarks widget setting"
+        />
         <input
           type="number"
           value={data.maxHeight}
@@ -144,7 +200,11 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
       </label>
 
       <label>
-        Icon Size (px)
+        <FormattedMessage
+          id="plugins.bookmarks.iconSize"
+          defaultMessage="Icon Size (px)"
+          description="Bookmarks widget setting"
+        />
         <input
           type="number"
           value={data.iconSize ?? 24}
@@ -161,13 +221,21 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
           checked={data.wrap}
           onChange={(event) => setData({ ...data, wrap: event.target.checked })}
         />
-        Wrap long titles
+        <FormattedMessage
+          id="plugins.bookmarks.wrapTitles"
+          defaultMessage="Wrap long titles"
+          description="Bookmarks widget setting"
+        />
       </label>
 
       <hr />
 
       <label>
-        Icon Provider
+        <FormattedMessage
+          id="plugins.bookmarks.iconProvider"
+          defaultMessage="Icon Provider"
+          description="Bookmarks widget setting"
+        />
         <select
           value={data.iconProvider}
           onChange={(event) =>
@@ -177,8 +245,20 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
             })
           }
         >
-          <option value="_default">Default</option>
-          <optgroup label="Website Icons">
+          <option value="_default">
+            <FormattedMessage
+              id="plugins.bookmarks.iconProvider.default"
+              defaultMessage="Default"
+              description="Bookmarks widget setting"
+            />
+          </option>
+          <optgroup
+            label={intl.formatMessage({
+              id: "plugins.bookmarks.iconProvider.websiteIcons",
+              defaultMessage: "Website Icons",
+              description: "Group of website icon providers for bookmarks",
+            })}
+          >
             <option value="_favicon_google">Google</option>
             <option value="_favicon_duckduckgo">DuckDuckGo</option>
             <option value="_favicon_favicone">Favicone</option>
@@ -194,7 +274,11 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
             setData({ ...data, shortNames: event.target.checked })
           }
         />
-        Use short names
+        <FormattedMessage
+          id="plugins.bookmarks.shortNames"
+          defaultMessage="Use short names"
+          description="Bookmarks widget setting"
+        />
       </label>
 
       {data.navigationStyle === "quick-links" && (
@@ -206,12 +290,20 @@ const BookmarksSettings: FC<Props> = ({ data = defaultData, setData }) => {
               setData({ ...data, showNameUnderIcon: event.target.checked })
             }
           />
-          Show name under icon
+          <FormattedMessage
+            id="plugins.bookmarks.showNameUnderIcon"
+            defaultMessage="Show name under icon"
+            description="Bookmarks widget setting"
+          />
         </label>
       )}
 
       <label>
-        Maximum Text Length (Use -1 to hide, 0 for no limit)
+        <FormattedMessage
+          id="plugins.bookmarks.maxTextLength"
+          defaultMessage="Maximum Text Length (Use -1 to hide, 0 for no limit)"
+          description="Bookmarks widget setting"
+        />
         <input
           type="number"
           min="-1"
