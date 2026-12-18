@@ -9,6 +9,7 @@ export * from "./useFullscreen";
 export * from "./useIsNight";
 export * from "./useKeyPress";
 export * from "./useObjectUrl";
+export * from "./usePageVisible";
 export * from "./useSavedReducer";
 export * from "./useSystemTheme";
 export * from "./useTheme";

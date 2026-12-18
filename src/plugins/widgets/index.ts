@@ -1,4 +1,3 @@
-// import nba from "./nba";  TODO: FIX (IT'S BROKEN)
 // import randomMessage from "./randomMessage"; removed, use customText
 import binarytime from "./binaryTime";
 import bitcoin from "./bitcoin";
@@ -17,6 +16,7 @@ import leetcode from "./leetcode";
 import links from "./links";
 import literatureClock from "./literatureClock";
 import message from "./message";
+import nba from "./nba";
 import notes from "./notes";
 import palette from "./palette";
 import quote from "./quote";
@@ -32,7 +32,7 @@ import weather from "./weather";
 import workHours from "./workHours";
 
 export const widgetConfigs = [
-  // nba,
+  nba,
   binarytime,
   bitcoin,
   countdown,

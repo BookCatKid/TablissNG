@@ -1,31 +1,39 @@
 import { format } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
+import type { IntlShape } from "react-intl";
 
+import { messages } from "./messages";
 import { Game } from "./types";
 
-export function getPeriod(game: Game, timeZone: string | null) {
-  const period = game.period;
-  let periodDate = new Date(game.startTimeUTC);
+const REGULATION_PERIODS = 4;
 
-  if (timeZone) {
-    periodDate = toZonedTime(new Date(game.startTimeUTC), timeZone);
-  }
-
-  let periodStr = format(periodDate, "hh:mm a");
-
-  if (game.isGameActivated || period.current > 0) {
-    if (period.isHalftime) {
-      periodStr = "Halftime";
-    } else if (period.current === period.maxRegular && !game.clock) {
-      periodStr = "Final";
-    } else if (period.isEndOfPeriod) {
-      periodStr = `End of ${period.current}Q`;
-    } else if (period.current <= 4) {
-      periodStr = `${period.current}Q ${game.clock} `;
-    } else {
-      periodStr = `OT ${game.clock}`;
+export function getPeriod(
+  game: Game,
+  timeZone: string | null,
+  intl: IntlShape,
+): string {
+  const overtime = game.period - REGULATION_PERIODS;
+  switch (game.phase) {
+    case "scheduled": {
+      const start = new Date(game.startTime);
+      return format(timeZone ? toZonedTime(start, timeZone) : start, "hh:mm a");
     }
+    case "live":
+      return overtime > 0
+        ? intl.formatMessage(messages.overtime, { overtime, clock: game.clock })
+        : intl.formatMessage(messages.quarter, {
+            quarter: game.period,
+            clock: game.clock,
+          });
+    case "endOfPeriod":
+      return overtime > 0
+        ? intl.formatMessage(messages.endOfOvertime, { overtime })
+        : intl.formatMessage(messages.endOfQuarter, { quarter: game.period });
+    case "halftime":
+      return intl.formatMessage(messages.halftime);
+    case "final":
+      return intl.formatMessage(messages.final);
+    case "other":
+      return game.detail;
   }
-
-  return periodStr;
 }

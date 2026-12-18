@@ -1,59 +1,137 @@
 import "./Nba.sass";
 
-import type { FC } from "react";
+import { type FC, useLayoutEffect, useRef, useState } from "react";
+import { FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
-import { useCachedEffect } from "../../../hooks";
+import { useCachedEffect, usePageVisible } from "../../../hooks";
 import { useValue } from "../../../lib/db/react";
-import { MINUTES } from "../../../utils";
-import { getCurrentGames } from "./api";
+import { getCurrentGames, getExpiry } from "./api";
 import { getPeriod } from "./getPeriod";
-import { defaultData, Props } from "./types";
+import { messages } from "./messages";
+import { defaultData, Game, Props } from "./types";
 
-const EXPIRE_IN = 1 * MINUTES;
+function isInProgress({ phase }: Game) {
+  return phase === "live" || phase === "halftime" || phase === "endOfPeriod";
+}
+
+const NbaGame: FC<{
+  game: Game;
+  displayLogo: boolean;
+  timeZone: string | null;
+}> = ({ game, displayLogo, timeZone }) => {
+  const intl = useIntl();
+  return (
+    <div className="nba-game">
+      <div className="period">{getPeriod(game, timeZone, intl)}</div>
+      <div>
+        {displayLogo && game.home.logo && (
+          <img className="icon" src={game.home.logo} alt="" />
+        )}
+      </div>
+      <span className="teams">
+        {game.home.abbreviation} - {game.away.abbreviation}
+      </span>
+      <div>
+        {displayLogo && game.away.logo && (
+          <img className="icon" src={game.away.logo} alt="" />
+        )}
+      </div>
+      <div className="score">
+        {isInProgress(game) || game.phase === "final" ? (
+          <span>
+            {game.home.score} {game.away.score}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+};
 
 const Nba: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   const timeZone = useValue(db, "timeZone");
+  const [failedAt, setFailedAt] = useState<number | null>(null);
+  const visible = usePageVisible();
+  const refreshingRef = useRef(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const update = () => {
+      const { scrollTop, scrollHeight, clientHeight } = list;
+      list.classList.toggle("fade-top", scrollTop > 1);
+      list.classList.toggle(
+        "fade-bottom",
+        scrollHeight - clientHeight - scrollTop > 1,
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    observer.observe(list.firstElementChild!);
+    list.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  const { teams, onlyLive } = data;
+  const games = (cache?.games ?? []).filter(
+    (game) =>
+      (!teams.length ||
+        teams.includes(game.home.id) ||
+        teams.includes(game.away.id)) &&
+      (!onlyLive || isInProgress(game)),
+  );
+  const live = games.some(isInProgress);
 
   useCachedEffect(
     () => {
-      getCurrentGames(loader).then(setCache);
+      // Changing filters can trigger a refresh while the previous request is pending.
+      if (refreshingRef.current) return;
+      refreshingRef.current = true;
+      getCurrentGames(loader)
+        .then((next) => {
+          setCache(next);
+          setFailedAt(null);
+        })
+        .catch((error: unknown) => {
+          console.warn("Couldn't load NBA scores:", error);
+          setFailedAt(Date.now());
+        })
+        .finally(() => {
+          refreshingRef.current = false;
+        });
     },
-    cache ? cache.timestamp + EXPIRE_IN : 0,
+    visible ? getExpiry(cache, failedAt, live) : Infinity,
     [],
   );
 
-  if (!cache || cache.games.length < 1) {
-    return <div>No games today</div>;
+  let content;
+  if (failedAt !== null) {
+    content = <FormattedMessage {...messages.loadFailed} />;
+  } else if (games.length) {
+    content = games.map((game) => (
+      <NbaGame
+        key={game.id}
+        game={game}
+        displayLogo={data.displayLogo}
+        timeZone={timeZone}
+      />
+    ));
+  } else if (cache) {
+    let message: MessageDescriptor = messages.noGames;
+    if (cache.games.length && teams.length) {
+      message = onlyLive ? messages.noLiveTeamGames : messages.noTeamGames;
+    } else if (cache.games.length && onlyLive) {
+      message = messages.noLiveGames;
+    }
+    content = <FormattedMessage {...message} />;
   }
 
   return (
-    <div className="nba-container">
-      {cache.games.map((game) => (
-        <div key={game.gameId} className="nba-game">
-          <div className="period">{getPeriod(game, timeZone)}</div>
-          <div>
-            {data.displayLogo ? (
-              <img className="icon" src={game.hTeam.logo} />
-            ) : null}
-          </div>
-          <span className="teams">
-            {game.hTeam.triCode} - {game.vTeam.triCode}
-          </span>
-          <div>
-            {data.displayLogo ? (
-              <img className="icon" src={game.vTeam.logo} />
-            ) : null}
-          </div>
-          <div className="score">
-            {game.period.current ? (
-              <span>
-                {game.hTeam.score} {game.vTeam.score}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      ))}
+    <div className="nba-container" ref={listRef}>
+      <div>{content}</div>
     </div>
   );
 };

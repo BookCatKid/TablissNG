@@ -1,0 +1,270 @@
+{
+  "events": [
+    {
+      "id": "1",
+      "date": "2026-12-07T00:30Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "name": "STATUS_SCHEDULED",
+              "state": "pre",
+              "completed": false,
+              "shortDetail": "12/6 - 7:30 PM EST"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "18",
+                "abbreviation": "NY",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "27",
+                "abbreviation": "WSH",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "date": "2026-12-07T00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "4:12",
+            "period": 3,
+            "type": {
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "shortDetail": "4:12 - 3rd"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "78",
+              "team": {
+                "id": "25",
+                "abbreviation": "OKC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "71",
+              "team": {
+                "id": "13",
+                "abbreviation": "LAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "date": "2026-12-06T23:00Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "0.0",
+            "period": 2,
+            "type": {
+              "name": "STATUS_HALFTIME",
+              "state": "in",
+              "completed": false,
+              "shortDetail": "Halftime"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "55",
+              "team": {
+                "id": "5",
+                "abbreviation": "CLE",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cle.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "49",
+              "team": {
+                "id": "19",
+                "abbreviation": "ORL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "date": "2026-12-07T00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "0.0",
+            "period": 1,
+            "type": {
+              "name": "STATUS_END_PERIOD",
+              "state": "in",
+              "completed": false,
+              "shortDetail": "End of 1st"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "28",
+              "team": {
+                "id": "16",
+                "abbreviation": "MIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/min.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "30",
+              "team": {
+                "id": "12",
+                "abbreviation": "LAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lac.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "date": "2026-12-07T02:00Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "2:01",
+            "period": 5,
+            "type": {
+              "name": "STATUS_IN_PROGRESS",
+              "state": "in",
+              "completed": false,
+              "shortDetail": "2:01 - OT"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "110",
+              "team": {
+                "id": "7",
+                "abbreviation": "DEN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "108",
+              "team": {
+                "id": "23",
+                "abbreviation": "SAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sac.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "date": "2026-12-06T00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "0.0",
+            "period": 4,
+            "type": {
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "shortDetail": "Final"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "117",
+              "team": {
+                "id": "2",
+                "abbreviation": "BOS",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "103",
+              "team": {
+                "id": "8",
+                "abbreviation": "DET",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "date": "2026-12-06T20:30Z",
+      "competitions": [
+        {
+          "status": {
+            "displayClock": "0.0",
+            "period": 0,
+            "type": {
+              "name": "STATUS_POSTPONED",
+              "state": "post",
+              "completed": false,
+              "shortDetail": "Postponed"
+            }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "10",
+                "abbreviation": "HOU",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "21",
+                "abbreviation": "PHX",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phx.png"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
