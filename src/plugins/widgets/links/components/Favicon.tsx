@@ -18,6 +18,7 @@ export const toFaviconProvider = (
 interface FaviconProps {
   provider: FaviconProvider;
   domain: string | null;
+  alt?: string;
   width: number;
   height: number;
   conserveAspectRatio?: boolean;
@@ -27,6 +28,7 @@ interface FaviconProps {
 export const Favicon: FC<FaviconProps> = ({
   provider,
   domain,
+  alt,
   width,
   height,
   conserveAspectRatio,
@@ -52,7 +54,7 @@ export const Favicon: FC<FaviconProps> = ({
 
   return (
     <span className="Link-icon">
-      <img alt={domain} src={getSrc()} style={style} />
+      <img alt={alt ?? domain} loading="lazy" src={getSrc()} style={style} />
     </span>
   );
 };
