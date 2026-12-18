@@ -63,9 +63,14 @@ export function requestLocation(): Promise<Coordinates> {
           longitude: round(coords.longitude),
         }),
       (error) => {
-        const failure = new Error(
-          `Geolocation (${error.code}): ${error.message}`,
-        );
+        const message =
+          error.message ||
+          {
+            [error.PERMISSION_DENIED]: "Permission denied",
+            [error.POSITION_UNAVAILABLE]: "Position unavailable",
+            [error.TIMEOUT]: "Location request timed out",
+          }[error.code];
+        const failure = new Error(`Geolocation (${error.code}): ${message}`);
         if (error.code === error.PERMISSION_DENIED)
           failure.name = "NotAllowedError";
         reject(failure);
