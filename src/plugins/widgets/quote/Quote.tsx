@@ -3,39 +3,48 @@ import "./Quote.sass";
 import { type FC, useRef, useState } from "react";
 import { FormattedMessage } from "react-intl";
 
-import { useCachedEffect, useDebounce } from "../../../hooks";
+import { useCachedEffect, useDebounce, usePageVisible } from "../../../hooks";
 import { MINUTES } from "../../../utils";
 import { getQuote } from "./api";
 import { defaultData, Props } from "./types";
 
 const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
+  const category = data.category ?? "quotable";
   const categories = useDebounce(data.hitokotoCategories, 500);
-  const filter = data.category === "hitokoto" ? categories.join() : undefined;
-  const currentQuote =
-    cache?.hitokotoCategories?.join() === filter ? cache : undefined;
-  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const key =
+    category === "hitokoto"
+      ? `hitokoto:${categories.toSorted().join()}`
+      : category;
+  const currentQuote = cache?.key === key ? cache : undefined;
+  const [failure, setFailure] = useState<{ key: string; retryAt: number }>();
+  if (failure && failure.key !== key) setFailure(undefined);
+  const expires =
+    failure?.retryAt ??
+    (currentQuote ? currentQuote.timestamp + data.timeout : 0);
+  const visible = usePageVisible();
   const requestRef = useRef(0);
 
   useCachedEffect(
     () => {
       const request = ++requestRef.current;
-      getQuote(loader, data.category ?? "quotable", categories)
+      if (!visible) return;
+      getQuote(loader, category, categories)
         .then((next) => {
           if (request !== requestRef.current) return;
-          setCache(next);
-          setRetryAt(null);
+          setCache({ ...next, key });
+          setFailure(undefined);
         })
         .catch(() => {
           if (request !== requestRef.current) return;
-          setRetryAt(Date.now() + MINUTES);
+          setFailure({ key, retryAt: Date.now() + MINUTES });
         });
     },
-    retryAt ?? (currentQuote ? currentQuote.timestamp + data.timeout : 0),
-    [data.category, filter],
+    visible ? expires : Infinity,
+    [key],
   );
 
   if (!currentQuote) {
-    if (!retryAt) return null;
+    if (!failure) return null;
     return (
       <div className="Quote">
         <FormattedMessage

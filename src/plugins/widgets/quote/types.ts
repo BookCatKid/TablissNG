@@ -5,7 +5,6 @@ export type Quote = {
   author?: string;
   quote: string;
   timestamp: number;
-  hitokotoCategories?: string[];
 };
 
 type Data = {
@@ -14,7 +13,7 @@ type Data = {
   timeout: number;
 };
 
-type Cache = Quote;
+type Cache = Quote & { key: string };
 
 export type Props = API<Data, Cache>;
 

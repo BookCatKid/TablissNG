@@ -126,7 +126,6 @@ async function getHitokotoQuote(categories: string[]) {
   return {
     quote: hitokoto.trim(),
     author: author || undefined,
-    hitokotoCategories: categories,
   };
 }
 
