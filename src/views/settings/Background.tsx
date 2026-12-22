@@ -19,7 +19,7 @@ const Background: FC = () => {
   const plugin = getConfig(data.key);
 
   const sortedBackgroundConfigs = useMemo(() => {
-    return backgroundConfigs.toSorted((a, b) => {
+    return [...backgroundConfigs].sort((a, b) => {
       const nameA = intl.formatMessage(a.name);
       const nameB = intl.formatMessage(b.name);
       return nameA.localeCompare(nameB);
