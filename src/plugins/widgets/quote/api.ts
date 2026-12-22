@@ -1,3 +1,4 @@
+import { SECONDS } from "../../../utils";
 import { API } from "../../types";
 import { bibleVerses } from "./bibleVerses";
 import { Quote } from "./types";
@@ -105,6 +106,30 @@ async function getRandomBibleVerse(): Promise<{
   }
 }
 
+async function getHitokotoQuote(categories: string[]) {
+  const url = new URL("https://v1.hitokoto.cn/");
+  for (const category of categories) url.searchParams.append("c", category);
+
+  const res = await fetch(url, { signal: AbortSignal.timeout(10 * SECONDS) });
+  if (!res.ok) throw new Error(`Hitokoto request failed: ${res.status}`);
+
+  const { hitokoto, from, from_who } = await res.json();
+  if (typeof hitokoto !== "string" || !hitokoto.trim()) {
+    throw new Error("Invalid Hitokoto quote");
+  }
+
+  const source = from?.trim();
+  const author = [from_who?.trim(), source && `《${source}》`]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    quote: hitokoto.trim(),
+    author: author || undefined,
+    hitokotoCategories: categories,
+  };
+}
+
 // Get quote of the day
 // async function getQuoteOfTheDay(category?: string) {
 //   const res = await fetch(
@@ -171,6 +196,7 @@ async function getRandomBibleVerse(): Promise<{
 export async function getQuote(
   loader: API["loader"],
   category: string,
+  hitokotoCategories: string[],
 ): Promise<Quote> {
   loader.push();
 
@@ -184,6 +210,7 @@ export async function getQuote(
       randomBible: getRandomBibleVerse,
       dwyl: getRandomDwylQuote,
       quotable: getRandomQuotableQuote,
+      hitokoto: () => getHitokotoQuote(hitokotoCategories),
     };
 
     const handler = categoryHandlers[category];
@@ -200,7 +227,8 @@ export async function getQuote(
     loader.pop();
   }
 
-  const quote = cleanQuote(data.quote);
+  // Hitokoto supplies its own punctuation, including full-width sentence endings.
+  const quote = category === "hitokoto" ? data.quote : cleanQuote(data.quote);
 
   return {
     ...data,
