@@ -13,7 +13,7 @@ const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
   const categories = useDebounce(data.hitokotoCategories, 500);
   const key =
     category === "hitokoto"
-      ? `hitokoto:${categories.toSorted().join()}`
+      ? `hitokoto:${[...categories].sort().join()}`
       : category;
   const currentQuote = cache?.key === key ? cache : undefined;
   const [failure, setFailure] = useState<{ key: string; retryAt: number }>();
