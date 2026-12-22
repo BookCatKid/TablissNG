@@ -9,14 +9,16 @@ export type Quote = {
 
 type Data = {
   category: string;
+  hitokotoCategories: string[];
   timeout: number;
 };
 
-type Cache = Quote;
+type Cache = Quote & { key: string };
 
 export type Props = API<Data, Cache>;
 
 export const defaultData: Data = {
   category: "quotable",
+  hitokotoCategories: [],
   timeout: 1 * HOURS,
 };

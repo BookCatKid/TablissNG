@@ -1,10 +1,72 @@
 import type { FC } from "react";
-// import categories from "./categories";
-import { FormattedMessage } from "react-intl";
+import { defineMessages, FormattedMessage } from "react-intl";
 
 import { pluginMessages, timingMessages } from "../../../locales/messages";
 import { HOURS, MINUTES } from "../../../utils";
 import { defaultData, Props } from "./types";
+
+const hitokotoCategories = defineMessages({
+  a: {
+    id: "plugins.quotes.hitokoto.anime",
+    defaultMessage: "Anime",
+    description: "Hitokoto quote category",
+  },
+  b: {
+    id: "plugins.quotes.hitokoto.manga",
+    defaultMessage: "Manga",
+    description: "Hitokoto quote category",
+  },
+  c: {
+    id: "plugins.quotes.hitokoto.games",
+    defaultMessage: "Games",
+    description: "Hitokoto quote category",
+  },
+  d: {
+    id: "plugins.quotes.hitokoto.literature",
+    defaultMessage: "Literature",
+    description: "Hitokoto quote category",
+  },
+  e: {
+    id: "plugins.quotes.hitokoto.original",
+    defaultMessage: "Original",
+    description: "Hitokoto quote category",
+  },
+  f: {
+    id: "plugins.quotes.hitokoto.internet",
+    defaultMessage: "Internet",
+    description: "Hitokoto quote category",
+  },
+  g: {
+    id: "plugins.quotes.hitokoto.other",
+    defaultMessage: "Other",
+    description: "Hitokoto quote category",
+  },
+  h: {
+    id: "plugins.quotes.hitokoto.film",
+    defaultMessage: "Film & TV",
+    description: "Hitokoto quote category",
+  },
+  i: {
+    id: "plugins.quotes.hitokoto.poetry",
+    defaultMessage: "Poetry",
+    description: "Hitokoto quote category",
+  },
+  j: {
+    id: "plugins.quotes.hitokoto.music",
+    defaultMessage: "NetEase Cloud Music",
+    description: "Hitokoto quote category",
+  },
+  k: {
+    id: "plugins.quotes.hitokoto.philosophy",
+    defaultMessage: "Philosophy",
+    description: "Hitokoto quote category",
+  },
+  l: {
+    id: "plugins.quotes.hitokoto.humor",
+    defaultMessage: "Humor",
+    description: "Hitokoto quote category",
+  },
+});
 
 const QuoteSettings: FC<Props> = ({ data = defaultData, setData }) => (
   <div className="QuoteSettings">
@@ -106,6 +168,63 @@ const QuoteSettings: FC<Props> = ({ data = defaultData, setData }) => (
         description="Bible verse description"
       />
     </p>
+
+    <label>
+      <input
+        type="radio"
+        checked={data.category === "hitokoto"}
+        onChange={() => setData({ ...data, category: "hitokoto" })}
+      />{" "}
+      <FormattedMessage
+        id="plugins.quotes.hitokoto"
+        defaultMessage="Hitokoto (Chinese quotes)"
+        description="Hitokoto quotes option"
+      />
+    </label>
+    <p>
+      <FormattedMessage {...pluginMessages.poweredBy} />{" "}
+      <a href="https://hitokoto.cn/" target="_blank" rel="noopener noreferrer">
+        Hitokoto
+      </a>
+    </p>
+
+    {data.category === "hitokoto" && (
+      <fieldset className="HitokotoCategories">
+        <legend>
+          <FormattedMessage
+            id="plugins.quotes.hitokoto.categories"
+            defaultMessage="Categories"
+            description="Heading for the Hitokoto category checkboxes"
+          />
+        </legend>
+        <p className="info">
+          <FormattedMessage
+            id="plugins.quotes.hitokoto.hint"
+            defaultMessage="Leave all boxes unchecked for a random quote from any category."
+            description="Hint for the Hitokoto category filter"
+          />
+        </p>
+        <div className="u-grid-2col">
+          {Object.entries(hitokotoCategories).map(([key, message]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={data.hitokotoCategories.includes(key)}
+                onChange={(event) =>
+                  setData({
+                    ...data,
+                    hitokotoCategories: event.target.checked
+                      ? [...data.hitokotoCategories, key]
+                      : data.hitokotoCategories.filter((id) => id !== key),
+                  })
+                }
+              />
+              <FormattedMessage {...message} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )}
 
     <h5>
       <FormattedMessage
