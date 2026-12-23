@@ -39,6 +39,7 @@ const requestedIcons = {
     "usdc",
     "usdt",
     "xlm",
+    "xno-background",
     "xrp",
     "yfi",
   ],
