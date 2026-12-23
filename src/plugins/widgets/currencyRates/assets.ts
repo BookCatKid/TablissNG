@@ -84,7 +84,7 @@ export const CRYPTO_ASSETS: Asset[] = [
     category: "crypto",
     label: "Nano (XNO)",
     symbol: "XNO",
-    icon: "token-branded:xno",
+    icon: "token-branded:xno-background",
   },
   {
     id: "tether",
