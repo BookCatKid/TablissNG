@@ -434,7 +434,6 @@
   "plugins.quotes.hitokoto.philosophy": "Philosophy",
   "plugins.quotes.hitokoto.poetry": "Poetry",
   "plugins.quotes.hourlyQuotes": "Thënie çdo orë",
-  "plugins.quotes.loadFailed": "Couldn't load a quote. Retrying in a minute.",
   "plugins.quotes.quotableQuote": "Thënie e rastësishme",
   "plugins.quotes.randomBibleVerse": "Varg biblik i rastësishëm",
   "plugins.quotes.randomBibleVerseDescription": "Vargjet më frymëzuese nga Bibla.",

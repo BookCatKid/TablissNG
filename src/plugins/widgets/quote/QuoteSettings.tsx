@@ -1,3 +1,5 @@
+import "./QuoteSettings.sass";
+
 import type { FC } from "react";
 import { defineMessages, FormattedMessage } from "react-intl";
 

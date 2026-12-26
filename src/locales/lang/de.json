@@ -434,7 +434,6 @@
   "plugins.quotes.hitokoto.philosophy": "Philosophy",
   "plugins.quotes.hitokoto.poetry": "Poetry",
   "plugins.quotes.hourlyQuotes": "Stündliche Zitate",
-  "plugins.quotes.loadFailed": "Couldn't load a quote. Retrying in a minute.",
   "plugins.quotes.quotableQuote": "Zufälliges Zitat",
   "plugins.quotes.randomBibleVerse": "Zufällige Bibelstelle",
   "plugins.quotes.randomBibleVerseDescription": "Die besten inspirierenden Verse aus der Bibel.",

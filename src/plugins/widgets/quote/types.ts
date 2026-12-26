@@ -13,7 +13,7 @@ type Data = {
   timeout: number;
 };
 
-type Cache = Quote & { key: string };
+type Cache = Quote;
 
 export type Props = API<Data, Cache>;
 

@@ -434,7 +434,6 @@
   "plugins.quotes.hitokoto.philosophy": "Philosophy",
   "plugins.quotes.hitokoto.poetry": "Poetry",
   "plugins.quotes.hourlyQuotes": "Saatlik Alıntılar",
-  "plugins.quotes.loadFailed": "Couldn't load a quote. Retrying in a minute.",
   "plugins.quotes.quotableQuote": "Rastgele Alıntı",
   "plugins.quotes.randomBibleVerse": "Rastgele İncil Ayeti",
   "plugins.quotes.randomBibleVerseDescription": "İncil'den en ilham verici ayetler.",

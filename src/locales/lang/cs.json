@@ -434,7 +434,6 @@
   "plugins.quotes.hitokoto.philosophy": "Philosophy",
   "plugins.quotes.hitokoto.poetry": "Poetry",
   "plugins.quotes.hourlyQuotes": "Hodinové citáty",
-  "plugins.quotes.loadFailed": "Couldn't load a quote. Retrying in a minute.",
   "plugins.quotes.quotableQuote": "Náhodný citát z Quotable",
   "plugins.quotes.randomBibleVerse": "Náhodný verš z Bible",
   "plugins.quotes.randomBibleVerseDescription": "Nejinspirativnější verše z Bible.",
