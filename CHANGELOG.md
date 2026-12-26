@@ -10,6 +10,7 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Added
 
+- Add Hitokoto as a Chinese quote source in the Quotes widget, with support for selecting multiple categories.
 - Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
 - Add a Search widget option to open results and suggestions in a new tab (#204).
 - Add Nano (XNO) to the Currency Rates widget's crypto list, priced through CoinGecko like the other coins.
