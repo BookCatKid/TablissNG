@@ -13,7 +13,7 @@ async function getDeveloperExcuse(signal: AbortSignal) {
     "https://api.tabliss.io/v1/developer-excuses",
     signal,
   );
-  const body = await res.json();
+  const body = JSON.parse(await res.text());
   return { quote: body.data };
 }
 
@@ -25,7 +25,7 @@ async function getRandomQuotableQuote(signal: AbortSignal) {
   ]) {
     try {
       const res = await request(`${host}/quotes/random?limit=1`, signal);
-      const [quote] = await res.json();
+      const [quote] = JSON.parse(await res.text());
       return { quote: quote.content, author: quote.author };
     } catch {
       signal.throwIfAborted();
@@ -39,7 +39,7 @@ async function getRandomDwylQuote(signal: AbortSignal) {
     "https://raw.githubusercontent.com/dwyl/quotes/refs/heads/main/quotes.json",
     signal,
   );
-  const body = await res.json();
+  const body = JSON.parse(await res.text());
   const quote = body[Math.floor(Math.random() * body.length)];
   return { quote: quote.text, author: quote.author };
 }
@@ -80,6 +80,27 @@ async function getRandomBibleVerse(signal: AbortSignal): Promise<{
   }
 }
 
+async function getHitokotoQuote(categories: string[], signal: AbortSignal) {
+  const url = new URL("https://v1.hitokoto.cn/");
+  for (const category of categories) url.searchParams.append("c", category);
+
+  const res = await request(url.toString(), signal);
+  const { hitokoto, from, from_who } = JSON.parse(await res.text());
+  if (typeof hitokoto !== "string" || !hitokoto.trim()) {
+    throw new Error("Invalid Hitokoto quote");
+  }
+
+  const source = from?.trim();
+  const author = [from_who?.trim(), source && `《${source}》`]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    quote: hitokoto.trim(),
+    author: author || undefined,
+  };
+}
+
 const providers: Record<
   string,
   (signal: AbortSignal) => Promise<Omit<Quote, "timestamp">>
@@ -93,7 +114,13 @@ const providers: Record<
 export async function getQuote(
   category: string,
   signal: AbortSignal,
+  categories: string[] = [],
 ): Promise<Quote> {
+  if (category === "hitokoto") {
+    // Hitokoto supplies its own punctuation, including full-width sentence endings.
+    const data = await getHitokotoQuote(categories, signal);
+    return { ...data, timestamp: Date.now() };
+  }
   const provider = providers[category];
   if (!provider) throw new Error("Unknown quote category");
   const data = await provider(signal);

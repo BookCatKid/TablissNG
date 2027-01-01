@@ -109,6 +109,6 @@ export function parseScoreboard(json: unknown): Game[] {
 export async function getCurrentGames(signal: AbortSignal): Promise<Cache> {
   const res = await fetch(SCOREBOARD_URL, { signal });
   if (!res.ok) throw new Error(`ESPN scoreboard request failed: ${res.status}`);
-  const games = parseScoreboard(await res.json());
+  const games = parseScoreboard(JSON.parse(await res.text()));
   return { timestamp: Date.now(), games };
 }

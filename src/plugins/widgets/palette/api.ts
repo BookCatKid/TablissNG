@@ -18,7 +18,7 @@ export async function getRandomColorPalette(
     throw new Error(`API request failed with status ${res.status}`);
   }
 
-  const body = await res.json();
+  const body = JSON.parse(await res.text());
 
   if (!body || !Array.isArray(body.result)) {
     throw new Error("Invalid API response format");

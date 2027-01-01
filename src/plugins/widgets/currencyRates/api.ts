@@ -47,7 +47,7 @@ async function fetchCoingeckoRates(
   if (!res.ok) {
     throw new Error(`CoinGecko request failed: ${res.status}`);
   }
-  return res.json();
+  return JSON.parse(await res.text());
 }
 
 async function fetchFiatRates(
@@ -61,7 +61,7 @@ async function fetchFiatRates(
     throw new Error(`Exchange rate request failed: ${res.status}`);
   }
 
-  const data = await res.json();
+  const data = JSON.parse(await res.text());
   if (data.result !== "success") {
     throw new Error("Exchange rate request failed");
   }
@@ -89,7 +89,7 @@ export async function searchCoins(query: string): Promise<CustomAsset[]> {
     throw new Error(`CoinGecko search failed: ${res.status}`);
   }
 
-  const data: CoingeckoSearchResponse = await res.json();
+  const data: CoingeckoSearchResponse = JSON.parse(await res.text());
   return data.coins.map((coin) => ({
     id: coin.id,
     label: `${coin.name} (${coin.symbol.toUpperCase()})`,

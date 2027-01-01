@@ -1,3 +1,4 @@
+import { capture } from "../../../errorHandler";
 import { Cache, Coordinates, Data } from "./types";
 
 type Config = Pick<Data, "latitude" | "longitude" | "units">;
@@ -18,7 +19,7 @@ export async function getForecast(
     `temperature_unit=${units === "us" ? "fahrenheit" : "celsius"}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Forecast request failed: ${res.status}`);
-  const body = await res.json();
+  const body = JSON.parse(await res.text());
   if (!body?.hourly?.time || !body?.daily?.time)
     throw new Error("Invalid forecast response");
 
@@ -49,7 +50,19 @@ export function requestLocation(): Promise<Coordinates> {
           latitude: round(coords.latitude),
           longitude: round(coords.longitude),
         }),
-      reject,
+      (error) => {
+        const message =
+          error.message ||
+          {
+            [error.PERMISSION_DENIED]: "Permission denied",
+            [error.POSITION_UNAVAILABLE]: "Position unavailable",
+            [error.TIMEOUT]: "Location request timed out",
+          }[error.code];
+        const failure = new Error(`Geolocation (${error.code}): ${message}`);
+        if (error.code === error.PERMISSION_DENIED)
+          failure.name = "NotAllowedError";
+        reject(failure);
+      },
       { timeout: 10000 },
     ),
   );
@@ -62,16 +75,16 @@ export async function geocodeLocation(
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${query}&count=1`;
     const res = await fetch(url);
-    if (!res.ok) return;
-    const data = await res.json();
+    if (!res.ok) throw new Error(`Geocoding request failed: ${res.status}`);
+    const data = JSON.parse(await res.text());
     if (!data?.results?.[0]) return;
 
     return {
       latitude: round(data.results[0].latitude),
       longitude: round(data.results[0].longitude),
     };
-  } catch {
-    return;
+  } catch (error) {
+    capture(error);
   }
 }
 

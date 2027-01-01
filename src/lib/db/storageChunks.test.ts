@@ -61,7 +61,7 @@ test("round-trips user values that look like internal storage markers", () => {
 test("rejects logical keys that collide with the internal chunk namespace", () => {
   expect(() =>
     encodeSyncValue(NAME, "$chunks/user-data", { important: true }),
-  ).toThrow("Sync-storage key uses reserved namespace");
+  ).toThrow(/^Sync-storage key uses reserved namespace$/);
   expect(() => syncChunkDeletes(NAME, "$chunks/user-data")).toThrow(
     "Sync-storage key uses reserved namespace",
   );

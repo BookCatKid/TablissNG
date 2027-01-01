@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
+import { capture } from "../errorHandler";
 import type { Cache, Loader } from "../plugins/types";
 import { MINUTES, SECONDS, wrap } from "../utils";
 import { usePageVisible } from "./usePageVisible";
@@ -30,7 +31,10 @@ export function useCachedEffect<T extends { timestamp: number }>(
     const controller = new AbortController();
     requestRef.current = controller;
 
-    const timeout = setTimeout(() => controller.abort(), 10 * SECONDS);
+    const timeout = setTimeout(
+      () => controller.abort(new Error("Widget refresh timed out")),
+      10 * SECONDS,
+    );
     loader.push();
     setLoading(true);
     try {
@@ -42,7 +46,7 @@ export function useCachedEffect<T extends { timestamp: number }>(
       setCache(next);
     } catch (error) {
       if (requestRef.current !== controller) return;
-      console.error(error);
+      capture(error);
       controller.abort();
       setFailure({
         cache,

@@ -1,4 +1,5 @@
-import { JokeAPICategory, JokeAPIResponse } from "./types";
+import { capture } from "../../../errorHandler";
+import { isJokeError, JokeAPICategory, JokeAPIResponse } from "./types";
 
 const url = "https://v2.jokeapi.dev/joke";
 
@@ -18,7 +19,13 @@ export async function getJoke(
     { signal },
   );
   if (!res.ok) throw new Error(`Joke request failed: ${res.status}`);
-  const body: JokeAPIResponse = await res.json();
+  const body: JokeAPIResponse = JSON.parse(await res.text());
+  if (isJokeError(body) && body.internalError) {
+    const reason = Number.isSafeInteger(body.code)
+      ? "provider code " + body.code
+      : "internal error";
+    capture(new Error("Joke request failed: " + reason));
+  }
 
   return {
     ...body,

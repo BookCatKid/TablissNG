@@ -5,7 +5,7 @@ sidebar_position: 3
 
 # Sharing Error Logs
 
-TablissNG records errors that occur while you use it. You can easily copy and share these logs when reporting a bug.
+TablissNG keeps the latest 100 errors in each tab and groups identical errors for one minute. Review the log for personal information before sharing it.
 
 ## How to access your error logs
 
@@ -15,6 +15,8 @@ TablissNG records errors that occur while you use it. You can easily copy and sh
 4. Paste the copied log or screenshot into a **[GitHub Issue](https://github.com/BookCatKid/TablissNG/issues/new)** so I can diagnose the problem.
 
 ## What is included in the log?
+
+Copied logs include underlying errors when available. TablissNG filters URLs and common credential formats from the copied text.
 
 Each entry contains:
 
