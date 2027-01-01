@@ -78,6 +78,32 @@ export const redact = (text: string) =>
       "$1 [redacted]",
     );
 
+function formatStack(error: Error): string {
+  const syntax = error instanceof SyntaxError;
+  const summary = syntax ? "SyntaxError" : error.toString();
+  // Chromium includes the error message, which may span lines. Firefox starts with frames.
+  let stack = error.stack ?? "";
+  if (stack.startsWith(error.toString()))
+    stack = stack.slice(error.toString().length).trimStart();
+  const lines = [summary];
+  for (const line of stack.split("\n")) {
+    if (!/^(?:\s*at |[^@\s]*@).+:\d+:\d+\)?$/.test(line)) {
+      if (!syntax && line) lines.push(line);
+      continue;
+    }
+    // Only keep known bundle names. Other paths may contain user data.
+    lines.push(
+      line.replace(/\b[a-z][\w+.-]*:\/\/\S+(?=:\d+:\d+\)?$)/i, (url) => {
+        const file = url.split(/[?#]/, 1)[0].split("/").pop() ?? "";
+        return /^(?:main|polyfills|\d+)(?:\.[a-f0-9]{12})?\.js$/.test(file)
+          ? file
+          : "[URL]";
+      }),
+    );
+  }
+  return lines.join("\n");
+}
+
 /** Format the entire error log as a shareable string */
 export function formatErrorLog(): string {
   if (errorLog.length === 0) return "No errors recorded.";
@@ -89,25 +115,7 @@ export function formatErrorLog(): string {
         lines.push(entry.message);
       const seen = new Set<Error>();
       while (error instanceof Error && !seen.has(error)) {
-        const syntax = error instanceof SyntaxError;
-        const summary = syntax ? "SyntaxError" : error.toString();
-        let stack = error.stack || "";
-        if (syntax) {
-          // Only copy source frames. A parser message can span multiple lines.
-          stack = stack
-            .replace(error.toString(), "")
-            .split("\n")
-            .filter((line) => /^(?:\s+at |[^@\s]*@).+:\d+:\d+\)?$/.test(line))
-            .map((line) =>
-              line.replace(/\b[a-z][\w+.-]*:\/\/\S+(?=:\d+:\d+\)?$)/i, "[URL]"),
-            )
-            .join("\n");
-        }
-        // Firefox stacks start with the first frame, Chromium includes the error.
-        const detail = stack.startsWith(summary)
-          ? stack
-          : [summary, stack].filter(Boolean).join("\n");
-        lines.push((seen.size ? "Caused by: " : "") + detail);
+        lines.push((seen.size ? "Caused by: " : "") + formatStack(error));
         seen.add(error);
         error = error.cause;
       }

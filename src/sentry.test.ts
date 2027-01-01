@@ -232,16 +232,23 @@ test("redacts endpoints and credentials from exception chains", async () => {
 test("copied reports include nested causes once and redact private data", async () => {
   const { capture } = await setup(false);
   const { formatErrorLog } = await import("./errorHandler");
-  const cause = new Error("Quota exceeded at https://private.example/");
+  const cause = new Error(
+    "Quota exceeded at https://private.example/path:99:88",
+  );
   cause.stack = "save@moz-extension://example/main.js:12:34";
   const wrapper = new Error("Write failed", { cause });
+  wrapper.stack =
+    "Error: Write failed\n    at write (https://private.example/main.123456abcdef.js?q=private:7:11)\n    at https://private.example/private.js:5:6";
   cause.cause = wrapper;
   capture(wrapper, "Could not save");
   capture(new SyntaxError("Unexpected token in private response"));
   const report = formatErrorLog();
   expect(report).toContain("Could not save");
   expect(report).toContain("Caused by: Error: Quota exceeded at [URL]");
-  expect(report).toContain("save@[URL]");
+  expect(report).toContain("write (main.123456abcdef.js:7:11)");
+  expect(report).toContain("at [URL]:5:6");
+  expect(report).toContain("save@main.js:12:34");
+  expect(report).not.toContain("99:88");
   expect(report.match(/Caused by:/g)).toHaveLength(1);
   expect(report).not.toContain("private");
 });
@@ -301,6 +308,6 @@ test("copied syntax errors retain source positions without parser text", async (
   capture(firefox);
   const report = formatErrorLog();
   expect(report).toContain("parse ([URL]:12:9)");
-  expect(report).toContain("read@[URL]:22:3");
+  expect(report).toContain("read@main.js:22:3");
   expect(report).not.toMatch(/private|response/);
 });
