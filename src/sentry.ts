@@ -8,7 +8,7 @@ import {
 } from "@sentry/browser";
 
 import { db, dbStorage } from "./db/state";
-import { type ErrorLogEntry, onError } from "./errorHandler";
+import { type ErrorLogEntry, onError, redact } from "./errorHandler";
 import { DB } from "./lib";
 
 // Manual BrowserClient + Scope instead of Sentry.init(): extension pages
@@ -36,14 +36,25 @@ const buffer: ErrorLogEntry[] = [];
 const reportingEnabled = (): boolean =>
   DB.get(db, "crashReportingEnabled") !== false;
 
-const toError = (entry: ErrorLogEntry): Error => {
-  if (entry.raw instanceof Error) return entry.raw;
-  const error = new Error(entry.message);
-  if (entry.stack) error.stack = entry.stack;
-  return error;
-};
+const toError = (entry: ErrorLogEntry): Error =>
+  entry.raw instanceof Error ? entry.raw : new Error(entry.message);
 
 const scrub = (event: ErrorEvent): ErrorEvent => {
+  const exceptions = event.exception?.values ?? [];
+  if (event.message)
+    event.message = exceptions.some((item) => item.type === "SyntaxError")
+      ? "Syntax error"
+      : redact(event.message);
+  for (const exception of exceptions) {
+    // JSON parser messages can include part of the response body.
+    if (exception.type === "SyntaxError") exception.value = "Syntax error";
+    else if (exception.value) exception.value = redact(exception.value);
+    // JSONP scripts can embed the search query in their source URL.
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      if (frame.filename) frame.filename = frame.filename.split(/[?#]/, 1)[0];
+      if (frame.abs_path) frame.abs_path = frame.abs_path.split(/[?#]/, 1)[0];
+    }
+  }
   delete event.user;
   delete event.request;
   delete event.breadcrumbs;
@@ -129,6 +140,21 @@ export const initSentry = (): void => {
   if (!SENTRY_DSN || DEV) return;
 
   onError((entry) => {
+    const error = entry.raw;
+    if (
+      error instanceof Error &&
+      (error.name === "AbortError" ||
+        error.name === "NotAllowedError" ||
+        /^(?:the user (?:denied|cancelled|canceled)|permission denied|user denied)/i.test(
+          error.message,
+        ) ||
+        (globalThis.navigator?.onLine === false &&
+          error instanceof TypeError &&
+          /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(
+            error.message,
+          )))
+    )
+      return;
     if (scope) {
       scope.captureException(toError(entry));
     } else if (!storageReady && buffer.length < MAX_BUFFERED_ERRORS) {
@@ -140,12 +166,15 @@ export const initSentry = (): void => {
   dbStorage.then(
     () => {
       storageReady = true;
+      if (!reportingEnabled()) buffer.length = 0;
       syncClient();
       DB.listen(db, ([key]) => {
         if (key === "crashReportingEnabled") syncClient();
       });
     },
     () => {
+      buffer.length = 0;
+      storageReady = true;
       // Settings storage failed to open — report nothing this session.
     },
   );

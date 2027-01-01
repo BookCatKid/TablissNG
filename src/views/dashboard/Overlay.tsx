@@ -3,7 +3,7 @@ import "./Overlay.sass";
 import { type FC, useContext } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
-import { ErrorContext } from "../../contexts/error";
+import { useErrors } from "../../contexts/error";
 import { UiContext } from "../../contexts/ui";
 import { toggleFocus } from "../../db/action";
 import { db } from "../../db/state";
@@ -43,7 +43,7 @@ const messages = defineMessages({
 const Overlay: FC = () => {
   const intl = useIntl();
   const focus = useValue(db, "focus");
-  const { errors } = useContext(ErrorContext);
+  const errors = useErrors();
   const { pending, toggleErrors, toggleSettings } = useContext(UiContext);
   const [hideSettingsIcon] = useKey(db, "hideSettingsIcon");
   const [settingsIconPosition] = useKey(db, "settingsIconPosition");

@@ -151,3 +151,163 @@ test("beforeSend strips personal data and honours opt-out", async () => {
   DB.put(db, "crashReportingEnabled", false);
   expect(beforeSend({})).toBeNull();
 });
+
+test("keeps the original exception alongside a localized message", async () => {
+  const { capture } = await setup(true);
+  const error = new TypeError("broken", { cause: new Error("cause") });
+  capture(error, "Could not save");
+  await tick();
+  expect(sentry.captured).toHaveLength(1);
+  expect(sentry.captured[0]).toBe(error);
+  const { getErrorLog } = await import("./errorHandler");
+  expect(getErrorLog()[0].message).toBe("Could not save");
+  for (let i = 0; i < 110; i++) capture(new Error(String(i)));
+  expect(getErrorLog()).toHaveLength(100);
+  expect(getErrorLog()[0].message).toBe("10");
+});
+
+test("a failure after opt-in is reported even when grouped in the local log", async () => {
+  const { db, capture } = await setup(false);
+  const error = new Error("failed");
+  capture(error);
+  await tick();
+  DB.put(db, "crashReportingEnabled", true);
+  await tick();
+  expect(sentry.captured).toHaveLength(0);
+  capture(error);
+  expect(sentry.captured).toEqual([error]);
+  const { getErrorLog } = await import("./errorHandler");
+  expect(getErrorLog()).toHaveLength(1);
+});
+
+test("keeps cancellations, permission denials and offline fetches local", async () => {
+  const { capture } = await setup(true);
+  await tick();
+  rstest.stubGlobal("navigator", { onLine: false });
+  try {
+    capture(new DOMException("Cancelled", "AbortError"));
+    capture(new DOMException("Blocked", "NotAllowedError"));
+    capture(new TypeError("Failed to fetch"));
+    const bug = new ReferenceError("fetchData is not defined");
+    capture(bug);
+    expect(sentry.captured).toEqual([bug]);
+  } finally {
+    rstest.unstubAllGlobals();
+  }
+});
+
+test("redacts endpoints and credentials from exception chains", async () => {
+  await setup(true);
+  await tick();
+  const event = sentry.options!.beforeSend({
+    message: "request to https://private.example/path?token=test",
+    exception: {
+      values: [
+        { value: "token=abc" },
+        { value: "authToken=abc GITHUB_TOKEN=xyz" },
+        { type: "SyntaxError", value: "Unexpected token in private response" },
+        { value: "Authorization: Bearer xyz" },
+        { value: "Authorization: Basic abc123" },
+        { value: "refresh_token=abc" },
+        { value: '{"password":"private value"}' },
+        { value: "Unexpected token '<'" },
+      ],
+    },
+  });
+  expect(event.message).toBe("Syntax error");
+  expect(event.exception.values.map((v: { value: string }) => v.value)).toEqual(
+    [
+      "token [redacted]",
+      "authToken [redacted] GITHUB_TOKEN [redacted]",
+      "Syntax error",
+      "Authorization [redacted]",
+      "Authorization [redacted]",
+      "refresh_token [redacted]",
+      '{"password [redacted]}',
+      "Unexpected token '<'",
+    ],
+  );
+});
+
+test("copied reports include nested causes once and redact private data", async () => {
+  const { capture } = await setup(false);
+  const { formatErrorLog } = await import("./errorHandler");
+  const cause = new Error(
+    "Quota exceeded at https://private.example/path:99:88",
+  );
+  cause.stack = "save@moz-extension://example/main.js:12:34";
+  const wrapper = new Error("Write failed", { cause });
+  wrapper.stack =
+    "Error: Write failed\n    at write (https://private.example/main.123456abcdef.js?q=private:7:11)\n    at https://private.example/private.js:5:6";
+  cause.cause = wrapper;
+  capture(wrapper, "Could not save");
+  capture(new SyntaxError("Unexpected token in private response"));
+  const report = formatErrorLog();
+  expect(report).toContain("Could not save");
+  expect(report).toContain("Caused by: Error: Quota exceeded at [URL]");
+  expect(report).toContain("write (main.123456abcdef.js:7:11)");
+  expect(report).toContain("at [URL]:5:6");
+  expect(report).toContain("save@main.js:12:34");
+  expect(report).not.toContain("99:88");
+  expect(report.match(/Caused by:/g)).toHaveLength(1);
+  expect(report).not.toContain("private");
+});
+
+test("strips search parameters from source locations and secrets from reports", async () => {
+  const { capture } = await setup(true);
+  await tick();
+  const message =
+    'client_secret=private {"apiSecret":"private value"} https://example.org/private';
+  const frame = {
+    filename: "https://example.org/search?q=private",
+    abs_path: "main.js#private",
+    lineno: 12,
+    colno: 4,
+  };
+  const event = sentry.options!.beforeSend({
+    message,
+    exception: {
+      values: [{ value: message, stacktrace: { frames: [frame] } }],
+    },
+  });
+  expect(JSON.stringify(event)).not.toContain("private");
+  expect(event.exception.values[0].stacktrace.frames[0]).toEqual({
+    filename: "https://example.org/search",
+    abs_path: "main.js",
+    lineno: 12,
+    colno: 4,
+  });
+  capture(new Error(message));
+  const { formatErrorLog } = await import("./errorHandler");
+  expect(formatErrorLog()).not.toContain("private");
+});
+
+test("keeps distinct nested causes even when browser stacks match", async () => {
+  const { capture } = await setup(false);
+  const { getErrorLog } = await import("./errorHandler");
+  for (const message of ["quota", "unavailable", "quota"]) {
+    const cause = new Error(message);
+    const write = new Error("write", { cause });
+    const save = new Error("save", { cause: write });
+    cause.stack = write.stack = save.stack = "save@main.js:1:2";
+    capture(save);
+  }
+  expect(getErrorLog()).toHaveLength(2);
+});
+
+test("copied syntax errors retain source positions without parser text", async () => {
+  const { capture } = await setup(false);
+  const { formatErrorLog } = await import("./errorHandler");
+  const error = new SyntaxError("private\nresponse");
+  error.stack =
+    error.toString() +
+    "\n    at parse (https://example.org/app.js?q=private:12:9)";
+  capture(error);
+  const firefox = new SyntaxError("private");
+  firefox.stack = "read@moz-extension://example/main.js:22:3";
+  capture(firefox);
+  const report = formatErrorLog();
+  expect(report).toContain("parse ([URL]:12:9)");
+  expect(report).toContain("read@main.js:22:3");
+  expect(report).not.toMatch(/private|response/);
+});

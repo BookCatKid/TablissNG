@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { defineMessages, useIntl } from "react-intl";
 
 import { db } from "../../../db/state";
+import { capture } from "../../../errorHandler";
 import { useDebounce } from "../../../hooks";
 import { Icon } from "../../../icons";
 import { useValue } from "../../../lib/db/react";
@@ -126,8 +127,11 @@ const AssetPicker: FC<Props> = ({ side, value, customAsset, onChange }) => {
       .then((results) => {
         if (!cancelled) setLiveResults(results);
       })
-      .catch(() => {
-        if (!cancelled) setLiveResults([]);
+      .catch((error) => {
+        if (!cancelled) {
+          capture(error);
+          setLiveResults([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setSearching(false);
