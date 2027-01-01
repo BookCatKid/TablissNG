@@ -8,31 +8,67 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+## [1.9.0] - 1/1/2027 | Search suggestions, NBA Scores, and Firefox fixes
+
+This release brings back NBA Scores and NASA’s Astronomy Picture of the Day, adds search suggestions to the browser extensions, and fixes a Firefox freeze in Top Sites. It also improves dashboard startup and keeps local backgrounds available when you import settings.
+
 ### Added
 
-- Add Hitokoto as a Chinese quote source in the Quotes widget, with support for selecting multiple categories.
-- Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
-- Add a Search widget option to open results and suggestions in a new tab (#204).
-- Add Nano (XNO) to the Currency Rates widget's crypto list, priced through CoinGecko like the other coins.
-- Bring back the NBA Scores widget using ESPN's public scoreboard, with a team filter, an option to show only games in progress, team logos, 15-second refreshes during live games, and no refreshes while the tab is hidden.
+- Show search suggestions in the browser extensions for Google, Google UK, Bing, and DuckDuckGo. [282eb375](https://github.com/BookCatKid/TablissNG/commit/282eb375)
+
+- Let the Search widget open results, suggestions, and typed URLs in a new tab (#204). Searches still open in the current tab by default. [76aa0949](https://github.com/BookCatKid/TablissNG/commit/76aa0949)
+
+- Add a short date format to the Time widget that abbreviates weekdays and months in your language (#207). [e79fd3f2](https://github.com/BookCatKid/TablissNG/commit/e79fd3f2)
+
+- Add Hitokoto as a Chinese quote source. Select one or more categories to choose which quotes appear. [ac1cb345](https://github.com/BookCatKid/TablissNG/commit/ac1cb345)
+
+- Add Nano (XNO) to the Currency Rates widget using prices from CoinGecko. [c520b690](https://github.com/BookCatKid/TablissNG/commit/c520b690)
+
+### Changed
+
+- Restore NBA Scores with data from ESPN. Filter by team or show only live games. The widget refreshes every 15 seconds during live games, pauses while the tab is hidden, and hides stale scores if a refresh fails. [7747a43b](https://github.com/BookCatKid/TablissNG/commit/7747a43b)
+
+- Ask for confirmation before removing a widget. The prompt names the widget and warns that removing it also deletes its settings. [21bf2746](https://github.com/BookCatKid/TablissNG/commit/21bf2746)
+
+- Load saved data from IndexedDB in bulk at startup and load Quick Links and Bookmarks icons as they come into view. Adapted from @Wraient’s work in #133. [b49e129e](https://github.com/BookCatKid/TablissNG/commit/b49e129e), [4809a00f](https://github.com/BookCatKid/TablissNG/commit/4809a00f)
+
+- Keep the latest 100 errors in each tab and group repeated failures for one minute. The Errors panel and copied reports now use the same log. [7c2849a9](https://github.com/BookCatKid/TablissNG/commit/7c2849a9)
 
 ### Fixed
 
-- Preserve original error stacks in crash reports and redact sensitive details from exception messages.
+- Preserve the original error and its underlying causes when the dashboard shows a translated message. Copied reports retain source locations while filtering URLs, common credentials, and JSON parser text. [7c2849a9](https://github.com/BookCatKid/TablissNG/commit/7c2849a9)
 
-- Upload matching Sentry source maps before packaging published builds so crash reports can resolve original source locations.
+- Keep cancellations, permission denials, and common offline connection errors out of Sentry. Strip query strings and fragments from reported stack frame URLs. [7c2849a9](https://github.com/BookCatKid/TablissNG/commit/7c2849a9)
 
-- Include the Sentry DSN in packaged builds and require all build secrets before publishing.
+- Stop Top Sites from repeatedly querying browsing history after a cache update. This could freeze Firefox and cause CPU and memory usage to climb (#211). [fbf837ce](https://github.com/BookCatKid/TablissNG/commit/fbf837ce)
 
-- Preserve uploaded backgrounds when importing settings, including settings from another device (#198).
+- Restore today’s and past Astronomy Picture of the Day backgrounds after NASA changed its API. Check that images and videos load before displaying them and show the correct source credit (#192). [a909a7ad](https://github.com/BookCatKid/TablissNG/commit/a909a7ad)
 
-- Make keyboard shortcuts available when the dashboard first appears.
+- Keep each device’s uploaded backgrounds available when importing or syncing settings from another device (#198). The files themselves stay on the device. [e6d3b81b](https://github.com/BookCatKid/TablissNG/commit/e6d3b81b)
 
-- Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).
+- Validate imported settings before replacing the current configuration. Preserve newer uploads when migrating older collections and keep files available for retry if another tab blocks the upgrade. [e6d3b81b](https://github.com/BookCatKid/TablissNG/commit/e6d3b81b)
+
+- Make keyboard shortcuts work as soon as the dashboard appears. [fbf837ce](https://github.com/BookCatKid/TablissNG/commit/fbf837ce)
 
 ### Translations
 
-- Translate the Hitokoto settings into Simplified Chinese and improve the source attribution in the Quotes and Jokes widgets.
+- Localize the Bookmarks controls and Bing background region names. [eca1bf43](https://github.com/BookCatKid/TablissNG/commit/eca1bf43)
+
+- Update French, Spanish, and Russian translations. [68867f78](https://github.com/BookCatKid/TablissNG/commit/68867f78), [c3246249](https://github.com/BookCatKid/TablissNG/commit/c3246249), [eca1bf43](https://github.com/BookCatKid/TablissNG/commit/eca1bf43)
+
+- Translate Hitokoto settings into Simplified Chinese and improve how Quotes and Jokes credit their sources in that language. [3b21408a](https://github.com/BookCatKid/TablissNG/commit/3b21408a)
+
+### Testing and Maintenance
+
+- Include the Sentry configuration in packaged builds and check for required build secrets before publishing. [6dd407d4](https://github.com/BookCatKid/TablissNG/commit/6dd407d4)
+
+- Upload matching source maps to Sentry before packaging releases so crash reports point to the original source code. [8a9c37a4](https://github.com/BookCatKid/TablissNG/commit/8a9c37a4)
+
+- Add browser and extension regression coverage for search, background imports, APOD, NBA Scores, Top Sites, and widget settings.
+
+- Enable Netlify previews for pull requests and supply the publisher ID when publishing to the Chrome Web Store. [45a195f5](https://github.com/BookCatKid/TablissNG/commit/45a195f5), [859cc210](https://github.com/BookCatKid/TablissNG/commit/859cc210)
+
+- Document coding conventions and how to handle compatibility with released versions. [098f3420](https://github.com/BookCatKid/TablissNG/commit/098f3420), [de6889fe](https://github.com/BookCatKid/TablissNG/commit/de6889fe)
 
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
