@@ -40,11 +40,20 @@ const toError = (entry: ErrorLogEntry): Error =>
   entry.raw instanceof Error ? entry.raw : new Error(entry.message);
 
 const scrub = (event: ErrorEvent): ErrorEvent => {
-  if (event.message) event.message = redact(event.message);
-  for (const exception of event.exception?.values ?? []) {
+  const exceptions = event.exception?.values ?? [];
+  if (event.message)
+    event.message = exceptions.some((item) => item.type === "SyntaxError")
+      ? "Syntax error"
+      : redact(event.message);
+  for (const exception of exceptions) {
     // JSON parser messages can include part of the response body.
     if (exception.type === "SyntaxError") exception.value = "Syntax error";
     else if (exception.value) exception.value = redact(exception.value);
+    // JSONP scripts can embed the search query in their source URL.
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      if (frame.filename) frame.filename = frame.filename.split(/[?#]/, 1)[0];
+      if (frame.abs_path) frame.abs_path = frame.abs_path.split(/[?#]/, 1)[0];
+    }
   }
   delete event.user;
   delete event.request;

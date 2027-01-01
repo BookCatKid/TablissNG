@@ -18,10 +18,22 @@ export function onError(listener: (entry: ErrorLogEntry) => void): () => void {
   };
 }
 
-const causeStack = (value: unknown) =>
-  value instanceof Error && value.cause instanceof Error
-    ? value.cause.stack
-    : undefined;
+function sameError(left: unknown, right: unknown): boolean {
+  const seen = new Map<Error, Error>();
+  while (left instanceof Error && right instanceof Error) {
+    if (seen.has(left)) return seen.get(left) === right;
+    if (
+      left.name !== right.name ||
+      left.message !== right.message ||
+      left.stack !== right.stack
+    )
+      return false;
+    seen.set(left, right);
+    left = left.cause;
+    right = right.cause;
+  }
+  return Object.is(left, right);
+}
 
 /** Record an error to the in-memory log */
 export function capture(error: unknown, message?: string): void {
@@ -33,8 +45,7 @@ export function capture(error: unknown, message?: string): void {
     (entry) =>
       now - Date.parse(entry.timestamp) < 60_000 &&
       entry.message === detail &&
-      entry.stack === stack &&
-      causeStack(entry.raw) === causeStack(error),
+      sameError(entry.raw, error),
   );
   const entry: ErrorLogEntry = {
     timestamp: new Date().toISOString(),
@@ -63,7 +74,7 @@ export const redact = (text: string) =>
     .replace(/\b[a-z][\w+.-]*:\/\/[^\s"'<>]+/gi, "[URL]")
     .replace(/\b(Basic|Bearer)\s+[a-z0-9._~+/-]+=*/gi, "$1 [redacted]")
     .replace(
-      /\b(authorization|(?:refresh|access|auth|github)?[_-]?token|api[_-]?key|password)["']?\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;]+)/gi,
+      /\b(authorization|(?:refresh|access|auth|github)?[_-]?token|api[_-]?key|(?:(?:client|app|api)[_-]?)?secret|password)["']?\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;]+)/gi,
       "$1 [redacted]",
     );
 
@@ -80,7 +91,18 @@ export function formatErrorLog(): string {
       while (error instanceof Error && !seen.has(error)) {
         const syntax = error instanceof SyntaxError;
         const summary = syntax ? "SyntaxError" : error.toString();
-        const stack = syntax ? "" : error.stack || "";
+        let stack = error.stack || "";
+        if (syntax) {
+          // Only copy source frames. A parser message can span multiple lines.
+          stack = stack
+            .replace(error.toString(), "")
+            .split("\n")
+            .filter((line) => /^(?:\s+at |[^@\s]*@).+:\d+:\d+\)?$/.test(line))
+            .map((line) =>
+              line.replace(/\b[a-z][\w+.-]*:\/\/\S+(?=:\d+:\d+\)?$)/i, "[URL]"),
+            )
+            .join("\n");
+        }
         // Firefox stacks start with the first frame, Chromium includes the error.
         const detail = stack.startsWith(summary)
           ? stack

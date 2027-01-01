@@ -214,7 +214,7 @@ test("redacts endpoints and credentials from exception chains", async () => {
       ],
     },
   });
-  expect(event.message).toBe("request to [URL]");
+  expect(event.message).toBe("Syntax error");
   expect(event.exception.values.map((v: { value: string }) => v.value)).toEqual(
     [
       "token [redacted]",
@@ -244,4 +244,63 @@ test("copied reports include nested causes once and redact private data", async 
   expect(report).toContain("save@[URL]");
   expect(report.match(/Caused by:/g)).toHaveLength(1);
   expect(report).not.toContain("private");
+});
+
+test("strips search parameters from source locations and secrets from reports", async () => {
+  const { capture } = await setup(true);
+  await tick();
+  const message =
+    'client_secret=private {"apiSecret":"private value"} https://example.org/private';
+  const frame = {
+    filename: "https://example.org/search?q=private",
+    abs_path: "main.js#private",
+    lineno: 12,
+    colno: 4,
+  };
+  const event = sentry.options!.beforeSend({
+    message,
+    exception: {
+      values: [{ value: message, stacktrace: { frames: [frame] } }],
+    },
+  });
+  expect(JSON.stringify(event)).not.toContain("private");
+  expect(event.exception.values[0].stacktrace.frames[0]).toEqual({
+    filename: "https://example.org/search",
+    abs_path: "main.js",
+    lineno: 12,
+    colno: 4,
+  });
+  capture(new Error(message));
+  const { formatErrorLog } = await import("./errorHandler");
+  expect(formatErrorLog()).not.toContain("private");
+});
+
+test("keeps distinct nested causes even when browser stacks match", async () => {
+  const { capture } = await setup(false);
+  const { getErrorLog } = await import("./errorHandler");
+  for (const message of ["quota", "unavailable", "quota"]) {
+    const cause = new Error(message);
+    const write = new Error("write", { cause });
+    const save = new Error("save", { cause: write });
+    cause.stack = write.stack = save.stack = "save@main.js:1:2";
+    capture(save);
+  }
+  expect(getErrorLog()).toHaveLength(2);
+});
+
+test("copied syntax errors retain source positions without parser text", async () => {
+  const { capture } = await setup(false);
+  const { formatErrorLog } = await import("./errorHandler");
+  const error = new SyntaxError("private\nresponse");
+  error.stack =
+    error.toString() +
+    "\n    at parse (https://example.org/app.js?q=private:12:9)";
+  capture(error);
+  const firefox = new SyntaxError("private");
+  firefox.stack = "read@moz-extension://example/main.js:22:3";
+  capture(firefox);
+  const report = formatErrorLog();
+  expect(report).toContain("parse ([URL]:12:9)");
+  expect(report).toContain("read@[URL]:22:3");
+  expect(report).not.toMatch(/private|response/);
 });
