@@ -71,7 +71,7 @@ const storageKey = (name: string, key: string): string => `${name}/${key}`;
 
 const assertSafeStorageKey = (key: string): void => {
   if (key.startsWith(`${CHUNK_NAMESPACE}/`)) {
-    throw new RangeError(`Sync-storage key uses reserved namespace: ${key}`);
+    throw new RangeError("Sync-storage key uses reserved namespace");
   }
 };
 

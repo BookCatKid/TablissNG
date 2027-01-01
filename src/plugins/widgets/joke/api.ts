@@ -15,11 +15,13 @@ export async function getJoke(categories: JokeAPICategory[], locale: string) {
   );
   const body: JokeAPIResponse = JSON.parse(await res.text());
   if (!res.ok || (isJokeError(body) && body.internalError)) {
-    capture(
-      new Error(
-        `Joke request failed: ${isJokeError(body) ? body.code : res.status}`,
-      ),
-    );
+    const reason =
+      isJokeError(body) && Number.isSafeInteger(body.code)
+        ? "provider code " + body.code
+        : res.ok
+          ? "internal error"
+          : "HTTP " + res.status;
+    capture(new Error("Joke request failed: " + reason));
   }
 
   return {
