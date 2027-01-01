@@ -1,6 +1,6 @@
 import { getQuote } from "./api";
 
-const loader = { push: () => {}, pop: () => {} };
+const signal = new AbortController().signal;
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
@@ -9,7 +9,8 @@ afterEach(() => {
 
 describe("Hitokoto quotes", () => {
   it("requests each selected category and preserves the original punctuation", async () => {
-    globalThis.fetch = async (url) => {
+    globalThis.fetch = async (url, options) => {
+      expect(options?.signal).toBe(signal);
       expect(String(url)).toBe("https://v1.hitokoto.cn/?c=d&c=i");
       return Response.json({
         hitokoto: " 举头望明月，低头思故乡。 ",
@@ -19,7 +20,7 @@ describe("Hitokoto quotes", () => {
     };
 
     await expect(
-      getQuote(loader, "hitokoto", ["d", "i"]),
+      getQuote("hitokoto", signal, ["d", "i"]),
     ).resolves.toMatchObject({
       quote: "举头望明月，低头思故乡。",
       author: "李白 《静夜思》",
@@ -36,7 +37,7 @@ describe("Hitokoto quotes", () => {
       });
     };
 
-    await expect(getQuote(loader, "hitokoto", [])).resolves.toMatchObject({
+    await expect(getQuote("hitokoto", signal, [])).resolves.toMatchObject({
       quote: "学而时习之，不亦说乎？",
       author: "《论语》",
     });
@@ -44,6 +45,6 @@ describe("Hitokoto quotes", () => {
 
   it("rejects an empty quote so it cannot replace the cache", async () => {
     globalThis.fetch = async () => Response.json({ hitokoto: " " });
-    await expect(getQuote(loader, "hitokoto", [])).rejects.toThrow();
+    await expect(getQuote("hitokoto", signal, [])).rejects.toThrow();
   });
 });

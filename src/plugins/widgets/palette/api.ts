@@ -1,8 +1,8 @@
-import { API } from "../../types";
 import { Palette } from "./types";
 
-// Get random color palette
-async function getRandomPalette() {
+export async function getRandomColorPalette(
+  signal: AbortSignal,
+): Promise<Palette> {
   const data = {
     model: "default",
     input: ["N", "N", "N", "N", "N"],
@@ -10,6 +10,7 @@ async function getRandomPalette() {
   // HTTP is intentional as colormind doesn't support HTTPS
   const res = await fetch("http://colormind.io/api/", {
     method: "POST",
+    signal,
     body: JSON.stringify(data),
   });
 
@@ -25,21 +26,6 @@ async function getRandomPalette() {
 
   return {
     palette: body.result,
+    timestamp: Date.now(),
   };
-}
-
-export async function getRandomColorPalette(
-  loader: API["loader"],
-): Promise<Palette> {
-  loader.push();
-
-  try {
-    const palette = await getRandomPalette();
-    return {
-      ...palette,
-      timestamp: Date.now(),
-    };
-  } finally {
-    loader.pop();
-  }
 }

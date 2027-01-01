@@ -2,21 +2,16 @@ import { FC } from "react";
 import { FormattedMessage } from "react-intl";
 
 import { timingMessages } from "../../../locales/messages";
-import { getRandomColorPalette } from "./api";
 import { Data, defaultData, Props } from "./types";
 
 const PaletteSettings: FC<Props> = ({
   cache,
   data = defaultData,
   setData,
-  loader,
   setCache,
 }) => {
   const handleRefresh = () => {
-    if (cache) {
-      setCache({ ...cache, isLoading: true });
-    }
-    getRandomColorPalette(loader).then(setCache);
+    setCache({ palette: cache?.palette ?? [], timestamp: 0 });
   };
 
   return (

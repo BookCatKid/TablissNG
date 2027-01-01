@@ -3,7 +3,6 @@ import { API } from "../../types";
 export type Palette = {
   palette: number[][];
   timestamp: number;
-  isLoading?: boolean;
 };
 
 export type Data = {
