@@ -16,6 +16,8 @@ TablissNG keeps the latest 100 errors in each tab and groups identical errors fo
 
 ## What is included in the log?
 
+Copied logs include underlying errors when available. TablissNG filters URLs and common credential formats from the copied text.
+
 Each entry contains:
 
 - **Timestamp** - when the error occurred.

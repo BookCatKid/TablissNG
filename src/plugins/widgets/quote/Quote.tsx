@@ -2,17 +2,23 @@ import "./Quote.sass";
 
 import type { FC } from "react";
 
-import { useCachedEffect } from "../../../hooks";
+import { capture } from "../../../errorHandler";
+import { useCachedEffect, useDebounce } from "../../../hooks";
 import { getQuote } from "./api";
 import { defaultData, Props } from "./types";
 
 const Quote: FC<Props> = ({ cache, data = defaultData, setCache, loader }) => {
+  const categories = useDebounce(data.hitokotoCategories, 500);
+
   useCachedEffect(
     () => {
-      getQuote(loader, data.category ?? "quotable").then(setCache);
+      getQuote(loader, data.category ?? "quotable", categories).then(
+        setCache,
+        capture,
+      );
     },
     cache ? cache.timestamp + data.timeout : 0,
-    [data.category],
+    [data.category, categories],
   );
 
   if (!cache) return null;

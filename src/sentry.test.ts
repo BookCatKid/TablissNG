@@ -228,3 +228,20 @@ test("redacts endpoints and credentials from exception chains", async () => {
     ],
   );
 });
+
+test("copied reports include nested causes once and redact private data", async () => {
+  const { capture } = await setup(false);
+  const { formatErrorLog } = await import("./errorHandler");
+  const cause = new Error("Quota exceeded at https://private.example/");
+  cause.stack = "save@moz-extension://example/main.js:12:34";
+  const wrapper = new Error("Write failed", { cause });
+  cause.cause = wrapper;
+  capture(wrapper, "Could not save");
+  capture(new SyntaxError("Unexpected token in private response"));
+  const report = formatErrorLog();
+  expect(report).toContain("Could not save");
+  expect(report).toContain("Caused by: Error: Quota exceeded at [URL]");
+  expect(report).toContain("save@[URL]");
+  expect(report.match(/Caused by:/g)).toHaveLength(1);
+  expect(report).not.toContain("private");
+});

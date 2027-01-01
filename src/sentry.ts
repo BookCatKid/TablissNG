@@ -8,7 +8,7 @@ import {
 } from "@sentry/browser";
 
 import { db, dbStorage } from "./db/state";
-import { type ErrorLogEntry, onError } from "./errorHandler";
+import { type ErrorLogEntry, onError, redact } from "./errorHandler";
 import { DB } from "./lib";
 
 // Manual BrowserClient + Scope instead of Sentry.init(): extension pages
@@ -38,16 +38,6 @@ const reportingEnabled = (): boolean =>
 
 const toError = (entry: ErrorLogEntry): Error =>
   entry.raw instanceof Error ? entry.raw : new Error(entry.message);
-
-// Exception text can include user-configured endpoints and credentials.
-const redact = (text: string) =>
-  text
-    .replace(/\b[a-z][\w+.-]*:\/\/[^\s"'<>]+/gi, "[URL]")
-    .replace(/\b(Basic|Bearer)\s+[a-z0-9._~+/-]+=*/gi, "$1 [redacted]")
-    .replace(
-      /\b(authorization|(?:refresh|access|auth|github)?[_-]?token|api[_-]?key|password)["']?\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;]+)/gi,
-      "$1 [redacted]",
-    );
 
 const scrub = (event: ErrorEvent): ErrorEvent => {
   if (event.message) event.message = redact(event.message);

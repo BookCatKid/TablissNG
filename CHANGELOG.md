@@ -10,8 +10,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ### Added
 
+- Add Hitokoto as a Chinese quote source in the Quotes widget, with support for selecting multiple categories.
 - Add an optional short date format to the Time widget using localized weekday and month abbreviations (#207).
 - Add a Search widget option to open results and suggestions in a new tab (#204).
+- Add Nano (XNO) to the Currency Rates widget's crypto list, priced through CoinGecko like the other coins.
 - Bring back the NBA Scores widget using ESPN's public scoreboard, with a team filter, an option to show only games in progress, team logos, 15-second refreshes during live games, and no refreshes while the tab is hidden.
 
 ### Fixed
@@ -27,6 +29,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 - Make keyboard shortcuts available when the dashboard first appears.
 
 - Stop the Top Sites widget from repeatedly querying browsing history after updating its cache, which could freeze Firefox and cause excessive CPU and memory usage (#211).
+
+### Translations
+
+- Translate the Hitokoto settings into Simplified Chinese and improve the source attribution in the Quotes and Jokes widgets.
 
 ## [1.8.1] - 9/21/2026 | Crash reporting and Trello fixes
 
