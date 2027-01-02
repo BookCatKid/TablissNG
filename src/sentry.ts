@@ -1,181 +1,102 @@
-import {
-  BrowserClient,
-  defaultStackParser,
-  type ErrorEvent,
-  getDefaultIntegrations,
-  makeFetchTransport,
-  Scope,
-} from "@sentry/browser";
+import * as Sentry from "@sentry/browser";
 
 import { db, dbStorage } from "./db/state";
-import { type ErrorLogEntry, onError, redact } from "./errorHandler";
+import { onError } from "./errorHandler";
 import { DB } from "./lib";
-
-// Manual BrowserClient + Scope instead of Sentry.init(): extension pages
-// share global state with the host page, so init() could leak events between
-// projects. Nothing is sent until the persisted opt-in is known, and
-// beforeSend re-checks it for events already queued in the transport.
 
 /** Max errors held while waiting for settings storage to load. */
 const MAX_BUFFERED_ERRORS = 20;
 
-/** Context keys that are safe to send — everything else is stripped. */
-const CONTEXT_ALLOWLIST = new Set([
-  "app",
-  "browser",
-  "device",
-  "os",
-  "runtime",
-]);
+const reportingEnabled = () => DB.get(db, "crashReportingEnabled");
 
-let scope: Scope | null = null;
-let client: BrowserClient | null = null;
-let storageReady = false;
-const buffer: ErrorLogEntry[] = [];
+// Trello places the access token in the revocation path.
+const cleanUrl = (url: string) =>
+  url
+    .split(/[?#]/, 1)[0]
+    .replace(/^((?:https?:)?\/\/)[^/]*@/i, "$1")
+    .replace(/\/1\/tokens\/[^/]+/, "/1/tokens/[redacted]");
 
-const reportingEnabled = (): boolean =>
-  DB.get(db, "crashReportingEnabled") !== false;
-
-const toError = (entry: ErrorLogEntry): Error =>
-  entry.raw instanceof Error ? entry.raw : new Error(entry.message);
-
-const scrub = (event: ErrorEvent): ErrorEvent => {
-  const exceptions = event.exception?.values ?? [];
-  if (event.message)
-    event.message = exceptions.some((item) => item.type === "SyntaxError")
-      ? "Syntax error"
-      : redact(event.message);
-  for (const exception of exceptions) {
-    // JSON parser messages can include part of the response body.
-    if (exception.type === "SyntaxError") exception.value = "Syntax error";
-    else if (exception.value) exception.value = redact(exception.value);
-    // JSONP scripts can embed the search query in their source URL.
-    for (const frame of exception.stacktrace?.frames ?? []) {
-      if (frame.filename) frame.filename = frame.filename.split(/[?#]/, 1)[0];
-      if (frame.abs_path) frame.abs_path = frame.abs_path.split(/[?#]/, 1)[0];
-    }
-  }
-  delete event.user;
-  delete event.request;
-  delete event.breadcrumbs;
-  delete event.server_name;
-  delete event.extra;
-  if (event.contexts) {
-    for (const key of Object.keys(event.contexts)) {
-      if (!CONTEXT_ALLOWLIST.has(key)) delete event.contexts[key];
-    }
-  }
-  return event;
-};
-
-const createScope = (): Scope => {
-  // Drop integrations that touch global state or attach headers, URLs,
-  // locale and timezone.
-  const integrations = getDefaultIntegrations({}).filter(
-    (integration) =>
-      ![
-        "BrowserApiErrors",
-        "BrowserSession",
-        "Breadcrumbs",
-        "ConversationId",
-        "CultureContext",
-        "FunctionToString",
-        "GlobalHandlers",
-        "HttpContext",
-      ].includes(integration.name),
-  );
-
-  client = new BrowserClient({
+function startReporting() {
+  Sentry.init({
     dsn: SENTRY_DSN,
-    transport: makeFetchTransport,
-    stackParser: defaultStackParser,
-    integrations,
+    // main.tsx already captures browser errors. Session tracking would
+    // also send reports on error-free tabs.
+    defaultIntegrations: Sentry.getDefaultIntegrations({}).filter(
+      ({ name }) =>
+        !["BrowserSession", "GlobalHandlers", "BrowserApiErrors"].includes(
+          name,
+        ),
+    ),
+    integrations: [
+      Sentry.breadcrumbsIntegration({
+        fetch: true,
+        console: false,
+        dom: false,
+        history: false,
+        sentry: false,
+        xhr: false,
+      }),
+    ],
     release: `tablissng@${VERSION}`,
-    environment: DEV ? "development" : "production",
+    environment: "production",
     dist: BUILD_TARGET,
-    sendDefaultPii: false,
     sendClientReports: false,
     attachStacktrace: true,
-    // Hostnames of failed fetches may be user-configured endpoints.
-    enhanceFetchErrorMessages: false,
+    enhanceFetchErrorMessages: "report-only",
+    beforeBreadcrumb(crumb) {
+      if (crumb.data?.url) {
+        crumb.data.url = cleanUrl(crumb.data.url);
+      }
+      return crumb;
+    },
     dataCollection: {
       userInfo: false,
       cookies: false,
       httpHeaders: { request: false, response: false },
-      httpBodies: [],
       urlQueryParams: false,
-      // Local variables and source snippets may contain user data.
       stackFrameVariables: false,
-      frameContextLines: 0,
     },
-    beforeSend: (event) => {
-      // Opt-out must apply even to events already queued in the transport.
+    beforeSend(event) {
       if (!reportingEnabled()) return null;
-      return scrub(event);
+      delete event.request?.headers?.Referer;
+      return event;
     },
   });
 
-  const scope = new Scope();
-  scope.setClient(client);
-  client.init();
-  return scope;
-};
+  return onError(({ raw }) => Sentry.captureException(raw));
+}
 
-const syncClient = (): void => {
-  if (reportingEnabled() && !scope) {
-    scope = createScope();
-    for (const entry of buffer.splice(0)) {
-      scope.captureException(toError(entry));
-    }
-  } else if (!reportingEnabled() && scope) {
-    buffer.length = 0;
-    void client?.close();
-    client = null;
-    scope = null;
-  }
-};
-
-/** Start reporting errors once settings storage confirms the user opted in. */
-export const initSentry = (): void => {
+export async function initSentry() {
   if (!SENTRY_DSN || DEV) return;
 
-  onError((entry) => {
-    const error = entry.raw;
-    if (
-      error instanceof Error &&
-      (error.name === "AbortError" ||
-        error.name === "NotAllowedError" ||
-        /^(?:the user (?:denied|cancelled|canceled)|permission denied|user denied)/i.test(
-          error.message,
-        ) ||
-        (globalThis.navigator?.onLine === false &&
-          error instanceof TypeError &&
-          /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(
-            error.message,
-          )))
-    )
-      return;
-    if (scope) {
-      scope.captureException(toError(entry));
-    } else if (!storageReady && buffer.length < MAX_BUFFERED_ERRORS) {
-      // Hold errors until the persisted preference is known.
-      buffer.push(entry);
+  // Wait for the saved preference before initializing the SDK.
+  const pending: unknown[] = [];
+  const stopBuffering = onError(({ raw }) => {
+    if (pending.length < MAX_BUFFERED_ERRORS) pending.push(raw);
+  });
+  try {
+    await dbStorage;
+  } catch {
+    return;
+  } finally {
+    stopBuffering();
+  }
+
+  let unsubscribe = reportingEnabled() ? startReporting() : undefined;
+  if (unsubscribe) {
+    for (const error of pending) Sentry.captureException(error);
+  }
+
+  DB.listen(db, ([key]) => {
+    if (key !== "crashReportingEnabled") return;
+    if (reportingEnabled()) {
+      unsubscribe ??= startReporting();
+    } else if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = undefined;
+      void Sentry.close();
+      Sentry.getCurrentScope().setClient(undefined);
+      Sentry.getIsolationScope().clearBreadcrumbs();
     }
   });
-
-  dbStorage.then(
-    () => {
-      storageReady = true;
-      if (!reportingEnabled()) buffer.length = 0;
-      syncClient();
-      DB.listen(db, ([key]) => {
-        if (key === "crashReportingEnabled") syncClient();
-      });
-    },
-    () => {
-      buffer.length = 0;
-      storageReady = true;
-      // Settings storage failed to open — report nothing this session.
-    },
-  );
-};
+}

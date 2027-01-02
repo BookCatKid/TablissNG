@@ -8,6 +8,10 @@ I also attempt to follow the [Conventional Commits](https://www.conventionalcomm
 
 ## [Unreleased]
 
+### Changed
+
+- Include recent request URLs and response statuses in error reports to help diagnose network failures. Fetch records omit query strings and fragments.
+
 ## [1.9.0] - 1/1/2027 | Search suggestions, NBA Scores, and Firefox fixes
 
 This release brings back NBA Scores and NASA’s Astronomy Picture of the Day, adds search suggestions to the browser extensions, and fixes a Firefox freeze in Top Sites. It also improves dashboard startup and keeps local backgrounds available when you import settings.
