@@ -13,7 +13,7 @@ const reportingEnabled = () => DB.get(db, "crashReportingEnabled");
 const cleanUrl = (url: string) =>
   url
     .split(/[?#]/, 1)[0]
-    .replace(/^(https?:\/\/)[^/]*@/i, "$1")
+    .replace(/^((?:https?:)?\/\/)[^/]*@/i, "$1")
     .replace(/\/1\/tokens\/[^/]+/, "/1/tokens/[redacted]");
 
 function startReporting() {
@@ -42,6 +42,7 @@ function startReporting() {
     dist: BUILD_TARGET,
     sendClientReports: false,
     attachStacktrace: true,
+    enhanceFetchErrorMessages: "report-only",
     beforeBreadcrumb(crumb) {
       if (crumb.data?.url) {
         crumb.data.url = cleanUrl(crumb.data.url);
@@ -49,6 +50,7 @@ function startReporting() {
       return crumb;
     },
     dataCollection: {
+      userInfo: false,
       cookies: false,
       httpHeaders: { request: false, response: false },
       urlQueryParams: false,

@@ -14,7 +14,10 @@ rstest.mock("@sentry/browser", () => ({
     { name: "BrowserApiErrors" },
     { name: "HttpContext" },
   ],
-  breadcrumbsIntegration: () => ({ name: "Breadcrumbs" }),
+  breadcrumbsIntegration: (options: unknown) => ({
+    name: "Breadcrumbs",
+    options,
+  }),
   init(options: Record<string, any>) {
     sentry.clients++;
     sentry.options = options;
@@ -276,7 +279,11 @@ test("leaves browser errors to the local handler and disables session reporting"
 test("keeps the raw user agent and fetch route without credentials", async () => {
   await setup(true);
   await tick();
-  const { beforeBreadcrumb, beforeSend } = sentry.options!;
+  const { integrations, beforeBreadcrumb, beforeSend } = sentry.options!;
+  expect(integrations).toContainEqual({
+    name: "Breadcrumbs",
+    options: expect.objectContaining({ fetch: true }),
+  });
   const ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Firefox/162.0";
   const crumb = beforeBreadcrumb({
     category: "fetch",
@@ -302,6 +309,11 @@ test("keeps the raw user agent and fetch route without credentials", async () =>
     method: "DELETE",
     status_code: 403,
   });
+  const relative = beforeBreadcrumb({
+    category: "fetch",
+    data: { url: "//user:secret@example.org/@name" },
+  });
+  expect(relative.data.url).toBe("//example.org/@name");
   const withoutUrl = { category: "fetch" };
   expect(beforeBreadcrumb(withoutUrl)).toBe(withoutUrl);
   expect(JSON.stringify(event)).not.toContain("secret");
