@@ -4,8 +4,7 @@ import { isSpecialUrl } from "../../../utils";
 import { engines } from "./engines";
 import { SEARCH_ENGINE_CUSTOM } from "./types";
 
-// TODO: Add unit tests
-export function buildUrl(query: string, engineUrl: string) {
+export function getDirectUrl(query: string) {
   // If it's a special URL (e.g. about:, chrome:, file:, etc.), return as-is
   if (isSpecialUrl(query)) {
     return query;
@@ -18,11 +17,16 @@ export function buildUrl(query: string, engineUrl: string) {
 
   // See if they have ended with a valid TLD
   if (tlds.some((tld) => query.endsWith(`.${tld}`)) && !query.includes(" ")) {
-    return `https://${query}`;
+    const url = `https://${query}`;
+    try {
+      new URL(url);
+      return url;
+    } catch {
+      return undefined;
+    }
   }
 
-  // Probably searching then
-  return engineUrl.replace("{searchTerms}", encodeURIComponent(query));
+  return undefined;
 }
 
 export function getSearchUrl(key: string, custom?: string) {

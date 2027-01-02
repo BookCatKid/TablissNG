@@ -387,10 +387,10 @@ for (const searchApiAvailable of [true, false]) {
       await expandWidgetSettings(page, "Search");
       await toggle.uncheck();
       await closeSettings(page);
-      await input.fill("current tab search");
+      await input.fill("site:example.com");
       await input.press("Enter");
       await expect(page).toHaveURL(
-        /google\.com\/search\?.*q=current(?:\+|%20)tab(?:\+|%20)search/,
+        /google\.com\/search\?.*q=site(?:%3A|:)example\.com/,
       );
       expect(context.pages()).toHaveLength(1);
     } finally {
@@ -430,6 +430,43 @@ test("opens a clicked extension suggestion in a new tab", async () => {
     await expect(page).toHaveURL(dashboardUrl);
     expect(await result.evaluate(() => window.opener)).toBeNull();
     expect(await result.evaluate(() => document.referrer)).toBe("");
+  } finally {
+    await closeExtension(session);
+  }
+});
+
+test("opens direct URLs with the browser default search engine", async () => {
+  const session = await launchSearch();
+  const { page, context, input } = session;
+  try {
+    await context.route("https://example.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "Destination" }),
+    );
+    await context.route("https://www.google.com/search**", (route) =>
+      route.abort(),
+    );
+    await openSettings(page);
+    await expandWidgetSettings(page, "Search");
+    const toggle = page.getByLabel("Open search results in a new tab");
+    await toggle.check();
+    await closeSettings(page);
+    const dashboard = page.url();
+    const url = "https://example.com/page?q=hello&lang=en#section";
+    await input.fill(url);
+    const opened = context.waitForEvent("page");
+    await input.press("Enter");
+    const result = await opened;
+    await expect(result).toHaveURL(url);
+    await expect(page).toHaveURL(dashboard);
+    await result.close();
+
+    await openSettings(page);
+    await expandWidgetSettings(page, "Search");
+    await toggle.uncheck();
+    await closeSettings(page);
+    await input.fill("example.com");
+    await input.press("Enter");
+    await expect(page).toHaveURL("https://example.com/");
   } finally {
     await closeExtension(session);
   }

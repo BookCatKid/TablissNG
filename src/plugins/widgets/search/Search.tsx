@@ -20,7 +20,7 @@ import {
 import Suggestions from "./Suggestions";
 import { defaultData, Props } from "./types";
 import {
-  buildUrl,
+  getDirectUrl,
   getSearchUrl,
   getSuggestJsonUrl,
   getSuggestUrl,
@@ -170,26 +170,24 @@ const Search: FC<Props> = ({ data = defaultData }) => {
 
   const search = () => {
     const query = searchInput.current!.value;
-    const url = buildUrl(
-      query,
-      getSearchUrl(data.searchEngine, data.searchEngineCustom),
-    );
+    const directUrl = getDirectUrl(query.trim());
 
-    if (isSpecialUrl(url) && BUILD_TARGET !== "web") {
+    if (directUrl && isSpecialUrl(directUrl) && BUILD_TARGET !== "web") {
       if (BUILD_TARGET === "firefox") {
         alert(intl.formatMessage(messages.firefoxRestriction));
         return;
       }
 
       if (data.openInNewTab) {
-        browser.tabs.create({ url });
+        browser.tabs.create({ url: directUrl });
       } else {
-        browser.tabs.update({ url });
+        browser.tabs.update({ url: directUrl });
       }
       return;
     }
 
     if (
+      !directUrl &&
       data.searchEngine === "default" &&
       BUILD_TARGET !== "web" &&
       typeof browser.search?.query === "function"
@@ -201,6 +199,12 @@ const Search: FC<Props> = ({ data = defaultData }) => {
       return;
     }
 
+    const url =
+      directUrl ??
+      getSearchUrl(data.searchEngine, data.searchEngineCustom).replace(
+        "{searchTerms}",
+        encodeURIComponent(query),
+      );
     if (data.openInNewTab) {
       window.open(url, "_blank", "noopener,noreferrer");
     } else {
