@@ -8,42 +8,40 @@ const sentry = {
 };
 
 rstest.mock("@sentry/browser", () => ({
-  BrowserClient: class {
-    constructor(options: Record<string, any>) {
-      sentry.clients += 1;
-      sentry.options = options;
-    }
-    init() {}
-    close() {
-      sentry.closed += 1;
-      return Promise.resolve(true);
-    }
-  },
-  Scope: class {
-    setClient() {}
-    captureException(error: unknown) {
-      sentry.captured.push(error);
-    }
-  },
-  defaultStackParser: () => [],
   getDefaultIntegrations: () => [
-    { name: "InboundFilters" },
-    { name: "Breadcrumbs" },
+    { name: "BrowserSession" },
     { name: "GlobalHandlers" },
+    { name: "BrowserApiErrors" },
     { name: "HttpContext" },
   ],
-  makeFetchTransport: () => ({}),
+  breadcrumbsIntegration: () => ({ name: "Breadcrumbs" }),
+  init(options: Record<string, any>) {
+    sentry.clients++;
+    sentry.options = options;
+  },
+  close() {
+    sentry.closed++;
+    return Promise.resolve(true);
+  },
+  captureException(error: unknown) {
+    sentry.captured.push(error);
+  },
+  getIsolationScope: () => ({ clearBreadcrumbs() {} }),
+  getCurrentScope: () => ({ setClient() {} }),
 }));
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // `db/state.ts` touches browser storage APIs on import, so it has to be mocked.
-const setup = async (crashReportingEnabled: boolean) => {
+const setup = async (
+  crashReportingEnabled: boolean,
+  dbStorage = Promise.resolve(),
+) => {
   rstest.resetModules();
   const db = DB.init({ crashReportingEnabled });
   rstest.doMock("./db/state", () => ({
     db,
-    dbStorage: Promise.resolve(null),
+    dbStorage,
   }));
   const { initSentry } = await import("./sentry");
   const { capture } = await import("./errorHandler");
@@ -71,17 +69,34 @@ test("does nothing without a DSN", async () => {
   expect(sentry.captured).toHaveLength(0);
 });
 
-test("reports errors once settings confirm reporting is enabled", async () => {
-  const { capture } = await setup(true);
-
-  // Captured before storage resolves — buffered, then flushed on load.
-  capture(new Error("startup crash"));
+test("passes buffered and live values directly to Sentry", async () => {
+  const storage = Promise.withResolvers<void>();
+  const { capture } = await setup(true, storage.promise);
+  const startup = { code: 42 };
+  capture(startup);
+  expect(sentry.captured).toHaveLength(0);
+  storage.resolve();
   await tick();
-  expect(sentry.clients).toBe(1);
-  expect(sentry.captured).toHaveLength(1);
+  expect(sentry.captured[0]).toBe(startup);
 
-  capture(new Error("later crash"));
-  expect(sentry.captured).toHaveLength(2);
+  capture("later crash");
+  expect(sentry.captured[1]).toBe("later crash");
+});
+
+test("discards startup errors when storage fails and keeps local logging", async () => {
+  const storage = Promise.withResolvers<void>();
+  const { capture } = await setup(true, storage.promise);
+  capture(new Error("startup"));
+  storage.reject(new Error("storage failed"));
+  await tick();
+  capture(new Error("later"));
+  const { getErrorLog } = await import("./errorHandler");
+  expect(getErrorLog().map((entry) => entry.message)).toEqual([
+    "startup",
+    "later",
+  ]);
+  expect(sentry.clients).toBe(0);
+  expect(sentry.captured).toHaveLength(0);
 });
 
 test("reports nothing when the user has opted out", async () => {
@@ -114,39 +129,26 @@ test("opting out closes the client and drops later errors", async () => {
   expect(sentry.captured).toHaveLength(2);
 });
 
-test("beforeSend strips personal data and honours opt-out", async () => {
+test("keeps SDK diagnostics and honours opt-out before sending", async () => {
   const { db } = await setup(true);
   await tick();
-
-  const beforeSend = sentry.options!.beforeSend as (event: any) => any;
-  const debugMeta = {
-    images: [
-      { type: "sourcemap", code_file: "main.js", debug_id: "build-debug-id" },
-    ],
-  };
-  const scrubbed = beforeSend({
-    debug_meta: structuredClone(debugMeta),
-    user: { ip_address: "1.2.3.4" },
-    request: { url: "https://example.com/?secret=1", headers: {} },
-    breadcrumbs: [{ message: "clicked" }],
-    server_name: "host",
-    extra: { debug: true },
-    contexts: {
-      browser: { name: "firefox" },
-      culture: { locale: "en-AU", timezone: "Australia/Sydney" },
-      trace: { trace_id: "abc" },
+  const { beforeSend } = sentry.options!;
+  const event = {
+    message: "Unexpected token",
+    exception: {
+      values: [
+        {
+          type: "SyntaxError",
+          value: "Unexpected token",
+          stacktrace: { frames: [{ filename: "main.js?build=1" }] },
+        },
+      ],
     },
-  });
-
-  expect(scrubbed.debug_meta).toEqual(debugMeta);
-  expect(scrubbed.user).toBeUndefined();
-  expect(scrubbed.request).toBeUndefined();
-  expect(scrubbed.breadcrumbs).toBeUndefined();
-  expect(scrubbed.server_name).toBeUndefined();
-  expect(scrubbed.extra).toBeUndefined();
-  expect(scrubbed.contexts.browser).toEqual({ name: "firefox" });
-  expect(scrubbed.contexts.culture).toBeUndefined();
-  expect(scrubbed.contexts.trace).toBeUndefined();
+    extra: { debug: true },
+    server_name: "host",
+    contexts: { culture: { locale: "en-AU" }, trace: { trace_id: "abc" } },
+  };
+  expect(beforeSend(structuredClone(event))).toEqual(event);
 
   DB.put(db, "crashReportingEnabled", false);
   expect(beforeSend({})).toBeNull();
@@ -180,53 +182,22 @@ test("a failure after opt-in is reported even when grouped in the local log", as
   expect(getErrorLog()).toHaveLength(1);
 });
 
-test("keeps cancellations, permission denials and offline fetches local", async () => {
+test("reports offline fetch failures, cancellations and permission denials", async () => {
   const { capture } = await setup(true);
   await tick();
   rstest.stubGlobal("navigator", { onLine: false });
   try {
-    capture(new DOMException("Cancelled", "AbortError"));
-    capture(new DOMException("Blocked", "NotAllowedError"));
-    capture(new TypeError("Failed to fetch"));
-    const bug = new ReferenceError("fetchData is not defined");
-    capture(bug);
-    expect(sentry.captured).toEqual([bug]);
+    const errors = [
+      new DOMException("Cancelled", "AbortError"),
+      new DOMException("Blocked", "NotAllowedError"),
+      new Error("Permission denied"),
+      new TypeError("Failed to fetch"),
+    ];
+    for (const error of errors) capture(error);
+    expect(sentry.captured).toEqual(errors);
   } finally {
     rstest.unstubAllGlobals();
   }
-});
-
-test("redacts endpoints and credentials from exception chains", async () => {
-  await setup(true);
-  await tick();
-  const event = sentry.options!.beforeSend({
-    message: "request to https://private.example/path?token=test",
-    exception: {
-      values: [
-        { value: "token=abc" },
-        { value: "authToken=abc GITHUB_TOKEN=xyz" },
-        { type: "SyntaxError", value: "Unexpected token in private response" },
-        { value: "Authorization: Bearer xyz" },
-        { value: "Authorization: Basic abc123" },
-        { value: "refresh_token=abc" },
-        { value: '{"password":"private value"}' },
-        { value: "Unexpected token '<'" },
-      ],
-    },
-  });
-  expect(event.message).toBe("Syntax error");
-  expect(event.exception.values.map((v: { value: string }) => v.value)).toEqual(
-    [
-      "token [redacted]",
-      "authToken [redacted] GITHUB_TOKEN [redacted]",
-      "Syntax error",
-      "Authorization [redacted]",
-      "Authorization [redacted]",
-      "refresh_token [redacted]",
-      '{"password [redacted]}',
-      "Unexpected token '<'",
-    ],
-  );
 });
 
 test("copied reports include nested causes once and redact private data", async () => {
@@ -253,31 +224,13 @@ test("copied reports include nested causes once and redact private data", async 
   expect(report).not.toContain("private");
 });
 
-test("strips search parameters from source locations and secrets from reports", async () => {
-  const { capture } = await setup(true);
-  await tick();
-  const message =
-    'client_secret=private {"apiSecret":"private value"} https://example.org/private';
-  const frame = {
-    filename: "https://example.org/search?q=private",
-    abs_path: "main.js#private",
-    lineno: 12,
-    colno: 4,
-  };
-  const event = sentry.options!.beforeSend({
-    message,
-    exception: {
-      values: [{ value: message, stacktrace: { frames: [frame] } }],
-    },
-  });
-  expect(JSON.stringify(event)).not.toContain("private");
-  expect(event.exception.values[0].stacktrace.frames[0]).toEqual({
-    filename: "https://example.org/search",
-    abs_path: "main.js",
-    lineno: 12,
-    colno: 4,
-  });
-  capture(new Error(message));
+test("redacts credentials and URLs in copied reports", async () => {
+  const { capture } = await setup(false);
+  capture(
+    new Error(
+      'client_secret=private {"apiSecret":"private value"} https://example.org/api?q=private',
+    ),
+  );
   const { formatErrorLog } = await import("./errorHandler");
   expect(formatErrorLog()).not.toContain("private");
 });
@@ -310,4 +263,46 @@ test("copied syntax errors retain source positions without parser text", async (
   expect(report).toContain("parse ([URL]:12:9)");
   expect(report).toContain("read@main.js:22:3");
   expect(report).not.toMatch(/private|response/);
+});
+
+test("leaves browser errors to the local handler and disables session reporting", async () => {
+  await setup(true);
+  await tick();
+  expect(sentry.options!.defaultIntegrations).toEqual([
+    { name: "HttpContext" },
+  ]);
+});
+
+test("keeps the raw user agent and fetch route without credentials", async () => {
+  await setup(true);
+  await tick();
+  const { beforeBreadcrumb, beforeSend } = sentry.options!;
+  const ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Firefox/162.0";
+  const crumb = beforeBreadcrumb({
+    category: "fetch",
+    data: {
+      url: "https://user:secret@api.trello.com/1/tokens/secret/?key=secret#secret",
+      method: "DELETE",
+      status_code: 403,
+    },
+  });
+  const event = beforeSend({
+    request: {
+      url: "https://example.org/newtab?view=home",
+      headers: { "User-Agent": ua, Referer: "secret" },
+    },
+    breadcrumbs: [crumb],
+  });
+  expect(event.request).toEqual({
+    url: "https://example.org/newtab?view=home",
+    headers: { "User-Agent": ua },
+  });
+  expect(event.breadcrumbs[0].data).toEqual({
+    url: "https://api.trello.com/1/tokens/[redacted]/",
+    method: "DELETE",
+    status_code: 403,
+  });
+  const withoutUrl = { category: "fetch" };
+  expect(beforeBreadcrumb(withoutUrl)).toBe(withoutUrl);
+  expect(JSON.stringify(event)).not.toContain("secret");
 });

@@ -7,19 +7,22 @@ no analytics, and no tracking of your browsing activity.
 
 TablissNG uses [Sentry](https://sentry.io/) to collect error reports that help us identify and fix bugs.
 
+TablissNG only sends reports to Sentry when an error occurs. Recent request details stay in memory until they are included in an error report.
+
 Automatic error reporting is enabled by default and can be disabled at any time in Settings or the Errors panel.
 
 Error reports may include:
 
 - The full error message, exception type, and stack trace, including source file names and line numbers.
 - The TablissNG version and build target.
-- Technical information such as browser and operating system type and version.
+- The page URL, browser User-Agent string, locale, and time zone. The User-Agent can include browser and operating system versions.
+- Recent fetch requests made by TablissNG, including the hostname, path, method, and response status when available. TablissNG removes query strings and fragments from these fetch records.
 
-We configure Sentry to exclude user identifiers, cookies, HTTP headers, request and response bodies, browsing activity, breadcrumbs, session replay, performance tracing, and unrelated application data.
+We configure Sentry to exclude user identifiers, cookies, other HTTP headers, request and response bodies, browsing activity, clicks and keystrokes, session replay, performance tracing, and unrelated application data.
 
 We do not intentionally collect your personal information, settings, widget contents, or browsing history through error reporting.
 
-However, error messages and stack traces are generated at runtime and may occasionally contain sensitive information, such as a URL or a value included in an error message. We cannot guarantee that every error report is free of personal information.
+Page URLs, error messages, and stack traces may contain sensitive information, including query strings. TablissNG sends those fields to Sentry as supplied by the SDK. We cannot guarantee that every error report is free of personal information.
 
 Reports are transmitted to Sentry for processing and storage. Sentry may process network information, including your IP address, when receiving reports. We do not intentionally attach your IP address to error reports or use it to identify you.
 
