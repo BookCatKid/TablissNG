@@ -1,12 +1,17 @@
 import { capture } from "../../../errorHandler";
-import { isJokeError, JokeAPICategory, JokeAPIResponse } from "./types";
+import {
+  isJokeError,
+  JokeAPICategory,
+  JokeAPIResponse,
+  normalizeCategories,
+} from "./types";
 
 const url = "https://v2.jokeapi.dev/joke";
 
 export async function getJoke(categories: JokeAPICategory[], locale: string) {
   const languageUrlParameter = `lang=${locale}`;
   const safeModeUrlParameter = "safe-mode";
-  const categoriesUrlParameter = categories.join(",");
+  const categoriesUrlParameter = normalizeCategories(categories).join(",");
 
   const res = await fetch(
     // Note: We will always ask jokeapi to return safe jokes for everyone.

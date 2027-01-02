@@ -80,3 +80,16 @@ export const defaultData: Data = {
   keyBind: "J",
   maxPreviewLength: 150,
 };
+
+export function normalizeCategories(value: unknown): JokeAPICategory[] {
+  // Older releases stored a Set, which becomes {} in JSON.
+  const selected = value instanceof Set ? [...value] : value;
+  if (!Array.isArray(selected)) return defaultData.categories;
+
+  const valid = selected.filter((item): item is JokeAPICategory =>
+    categories.some(({ key }) => key === item),
+  );
+  return valid.length && !valid.includes("any")
+    ? valid
+    : defaultData.categories;
+}

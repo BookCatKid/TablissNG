@@ -4,7 +4,12 @@ import { FormattedMessage } from "react-intl";
 import { pluginMessages, timingMessages } from "../../../locales/messages";
 import { HOURS, MINUTES } from "../../../utils";
 import categories from "./categories";
-import { defaultData, JokeAPICategory, Props } from "./types";
+import {
+  defaultData,
+  JokeAPICategory,
+  normalizeCategories,
+  Props,
+} from "./types";
 
 function updateSelectedCategories(
   existingCategories: JokeAPICategory[],
@@ -45,6 +50,7 @@ function updateSelectedCategories(
 }
 
 const JokeSettings: FC<Props> = ({ data = defaultData, setData }) => {
+  const selectedCategories = normalizeCategories(data.categories);
   return (
     <div className="JokeSettings">
       <h5>
@@ -96,10 +102,10 @@ const JokeSettings: FC<Props> = ({ data = defaultData, setData }) => {
             <label key={category.key}>
               <input
                 type="checkbox"
-                checked={data.categories.includes(category.key)}
+                checked={selectedCategories.includes(category.key)}
                 onChange={(event) => {
                   const categories = updateSelectedCategories(
-                    data.categories,
+                    selectedCategories,
                     category.key,
                     event.target.checked,
                   );

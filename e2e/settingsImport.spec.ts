@@ -3,7 +3,11 @@ import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { openSettings, selectBackground } from "./helpers";
+import {
+  expandWidgetSettings,
+  openSettings,
+  selectBackground,
+} from "./helpers";
 
 async function exportSettings(page: Page) {
   const download = page.waitForEvent("download");
@@ -57,6 +61,40 @@ async function uploadedFiles(page: Page) {
     }
   });
 }
+
+test("legacy joke categories recover and can be changed", async ({ page }) => {
+  await page.route("https://api.unsplash.com/**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("https://v2.jokeapi.dev/joke/**", (route) => {
+    const category = new URL(route.request().url()).pathname.split("/").pop();
+    return route.fulfill({
+      json: { error: false, type: "single", joke: category },
+    });
+  });
+  await page.goto("/");
+  await openSettings(page);
+  const settings = await exportSettings(page);
+  settings["widget/jokes"] = {
+    id: "jokes",
+    key: "widget/joke",
+    order: 2,
+    display: { position: "middleCentre" },
+  };
+  // Older releases serialized a Set as an empty object.
+  settings["data/jokes"] = { categories: {} };
+  await importSettings(page, JSON.stringify(settings));
+  const joke = page.locator(".joke-container");
+  await expect(joke).toHaveText("any");
+  await openSettings(page);
+  await expandWidgetSettings(page, "Jokes");
+  await expect(page.getByLabel("Any", { exact: true })).toBeChecked();
+  await page.getByLabel("Programming", { exact: true }).check();
+  await expect(joke).toHaveText("programming");
+  expect((await exportSettings(page))["data/jokes"].categories).toEqual([
+    "programming",
+  ]);
+});
 
 test("rejects invalid imports and migrates legacy settings without changing local files", async ({
   page,
